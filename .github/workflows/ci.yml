@@ -1,0 +1,53 @@
+name: ci
+on: [push, pull_request]
+env:
+  UV_PROJECT_ENVIRONMENT: .venv-local
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: kirana
+          POSTGRES_PASSWORD: kirana
+          POSTGRES_DB: kirana
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://kirana:kirana@localhost:5432/kirana
+      APP_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest -q -m "not live"
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip until the frontend exists
+        id: has_frontend
+        working-directory: .
+        run: test -f frontend/package.json && echo "yes=true" >> "$GITHUB_OUTPUT" || echo "yes=false" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        if: steps.has_frontend.outputs.yes == 'true'
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - if: steps.has_frontend.outputs.yes == 'true'
+        run: npm ci
+      - if: steps.has_frontend.outputs.yes == 'true'
+        run: npm run lint
+      - if: steps.has_frontend.outputs.yes == 'true'
+        run: npm test -- --run
+      - if: steps.has_frontend.outputs.yes == 'true'
+        run: npm run build

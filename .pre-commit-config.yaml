@@ -1,0 +1,28 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff
+        args: [--fix]
+        stages: [pre-commit]
+      - id: ruff-format
+        stages: [pre-commit]
+  - repo: local
+    hooks:
+      - id: no-ai-markers
+        name: block AI-tool markers in files
+        language: pygrep
+        entry: '(?i)(generated (by|with|using) (an? )?(ai|codex|chatgpt|gpt|claude|copilot|gemini)|co-authored-by|as an ai\b|ai assistant)'
+        exclude: '^(\.pre-commit-config\.yaml|frontend/package-lock\.json)$'
+        stages: [pre-commit]
+      - id: no-ai-tool-files
+        name: block AI-tool instruction files
+        language: fail
+        entry: 'AI-tool instruction files must stay untracked'
+        files: '(^|/)(AGENTS\.md|CLAUDE\.md|\.codex/.*|\.claude/.*)$'
+        stages: [pre-commit]
+      - id: clean-commit-message
+        name: block AI-tool names and co-author trailers in commit messages
+        language: pygrep
+        entry: '(?i)(co-authored-by|\bcodex\b|\bclaude\b|chatgpt|copilot|\bopenai codex\b|generated (by|with|using)|\bai assistant\b)'
+        stages: [commit-msg]
