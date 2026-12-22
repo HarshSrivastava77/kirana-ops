@@ -66,3 +66,69 @@ def test_json_logging_redacts_exception_and_message() -> None:
     assert payload["timestamp"]
     assert payload["level"] == "ERROR"
     assert payload["logger"] == "test"
+
+
+def test_exception_logs_only_type_and_frames() -> None:
+    sensitive = (
+        "private invoice text 27ABCDE1234F1Z5 +91 98765 43210 "
+        "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0In0.signature"
+    )
+    record = logging.LogRecord("test", logging.ERROR, __file__, 1, "operation failed", (), None)
+    try:
+        raise ValueError(sensitive)
+    except ValueError as error:
+        record.exc_info = (type(error), error, error.__traceback__)
+        assert error.__traceback__ is not None
+        error_line = error.__traceback__.tb_lineno
+    record.exc_text = sensitive
+    record.stack_info = sensitive
+    encoded = JsonFormatter().format(record)
+    payload = json.loads(encoded)
+    assert payload["error_type"] == "ValueError"
+    assert "test_exception_logs_only_type_and_frames" in payload["exc_info"]
+    assert Path(__file__).name in payload["exc_info"]
+    assert str(error_line) in payload["exc_info"]
+    for value in (sensitive, "private invoice text", "27ABCDE1234F1Z5", "98765", "eyJ"):
+        assert value not in encoded
+    assert "raise ValueError(sensitive)" not in encoded
+
+
+def test_json_logging_allowlists_extras() -> None:
+    extras = {
+        "request_id": "req-1",
+        "thread_id": "thread-1",
+        "node": "supervisor",
+        "route": "extractor",
+        "status_code": 200,
+        "error_type": "TimeoutError",
+        "latency_ms": 12.5,
+        "tokens": 120,
+        "model": "test-model",
+        "step_count": 2,
+    }
+    record = logging.LogRecord("test", logging.INFO, __file__, 1, "completed", (), None)
+    for name, value in extras.items():
+        setattr(record, name, value)
+    record.invoice_text = "private invoice text"
+    record.api_key = "synthetic-secret"
+    payload = json.loads(JsonFormatter().format(record))
+    assert {name: payload.get(name) for name in extras} == extras
+    assert set(payload) == {"timestamp", "level", "logger", "message"} | set(extras)
+
+
+def test_json_logging_redacts_interpolated_message_and_extras() -> None:
+    jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0In0.signature"
+    record = logging.LogRecord(
+        "test",
+        logging.INFO,
+        __file__,
+        1,
+        "%s %s %s",
+        (jwt, "gsk_synthetic_key", "INV-1003.pdf"),
+        None,
+    )
+    record.route = jwt
+    encoded = JsonFormatter().format(record)
+    for sensitive in (jwt, "gsk_synthetic_key", "INV-1003.pdf"):
+        assert sensitive not in encoded
+    assert json.loads(encoded)["message"].count("[REDACTED]") == 3

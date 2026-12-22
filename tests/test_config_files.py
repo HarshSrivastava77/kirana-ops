@@ -39,6 +39,21 @@ def test_redact(value: str) -> None:
     assert value not in redact(f"contact {value}")
 
 
+@pytest.mark.parametrize(
+    "value",
+    [
+        "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0In0.synthetic-signature",
+        "Bearer synthetic-access-token",
+        "eyJhbGciOiJIUzI1NiJ9",
+        "gsk_synthetic_key_1234567890",
+        "INV-1003.pdf",
+        "supplier invoice.PDF",
+    ],
+)
+def test_redact_tokens_keys_and_filenames(value: str) -> None:
+    assert value not in redact(f"sensitive: {value}")
+
+
 def test_python_pin() -> None:
     assert (ROOT / ".python-version").read_text().strip() == "3.11"
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())
