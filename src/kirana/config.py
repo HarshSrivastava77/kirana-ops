@@ -1,9 +1,15 @@
+from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import BaseModel, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class ModelPrice(BaseModel):
+    input: Decimal = Field(ge=0, allow_inf_nan=False)
+    output: Decimal = Field(ge=0, allow_inf_nan=False)
 
 
 class Settings(BaseSettings):
@@ -17,6 +23,7 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = Field(default=30, gt=0)
     llm_max_attempts: int = Field(default=2, ge=1)
     llm_min_interval_seconds: float = Field(default=0, ge=0)
+    llm_prices_inr_per_million: dict[str, ModelPrice] = Field(default_factory=dict)
     graph_token_budget: int = Field(default=40000, gt=0)
     database_url: SecretStr = SecretStr("postgresql+psycopg://kirana:kirana@localhost:5432/kirana")
     nyaya_api_url: str = "http://localhost:8000"
