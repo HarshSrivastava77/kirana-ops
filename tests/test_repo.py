@@ -63,6 +63,32 @@ def test_find_entries_preserves_duplicates(database: Engine) -> None:
     assert [line.hsn for line in entries[0].lines] == [line.hsn for line in entries[1].lines]
 
 
+def test_invoice_no_lookup_returns_linked_gstin_and_line_rates(database: Engine) -> None:
+    invoice = next(item for item in load_invoices() if item.invoice_no == "INV-1002")
+    assert repo.find_ledger_entries(invoice.invoice_no, invoice.supplier_gstin) == []
+    entries = repo.find_ledger_entries_by_invoice_no(invoice.invoice_no)
+    assert len(entries) == 1
+    entry = entries[0]
+    assert entry.invoice_no == invoice.invoice_no
+    assert entry.supplier_gstin != invoice.supplier_gstin
+    assert [(line.hsn, line.taxable, line.recorded_rate) for line in entry.lines] == [
+        (line.hsn, line.taxable_value, line.gst_rate) for line in invoice.line_items
+    ]
+    database.dispose()
+    assert isinstance(entry, BaseModel) and entry.model_dump_json()
+    assert all(isinstance(line, BaseModel) for line in entry.lines)
+
+
+def test_invoice_no_lookup_preserves_duplicates_and_missing_results(database: Engine) -> None:
+    entries = repo.find_ledger_entries_by_invoice_no("INV-1017")
+    assert len(entries) == 2
+    assert entries[0].id < entries[1].id
+    assert entries[0].supplier_gstin == entries[1].supplier_gstin
+    assert repo.find_ledger_entries_by_invoice_no("INV-1004") == []
+    assert repo.find_ledger_entries_by_invoice_no("INV-1005") == []
+    assert repo.find_ledger_entries_by_invoice_no("unknown") == []
+
+
 def test_list_entries_for_supplier(database: Engine) -> None:
     gstin = load_invoices()[0].supplier_gstin
     with Session(database) as session:
@@ -160,9 +186,10 @@ def test_each_function_opens_and_closes_its_own_session(
     invoice = load_invoices()[0]
     repo.get_supplier_by_gstin(invoice.supplier_gstin)
     repo.find_ledger_entries(invoice.invoice_no, invoice.supplier_gstin)
+    repo.find_ledger_entries_by_invoice_no(invoice.invoice_no)
     repo.list_entries_for_supplier(invoice.supplier_gstin)
     repo.ledger_summary("2026-11")
-    assert len(closed) == len({id(session) for session in closed}) == 4
+    assert len(closed) == len({id(session) for session in closed}) == 5
 
 
 def test_repository_executes_only_selects(database: Engine) -> None:
@@ -183,6 +210,7 @@ def test_repository_executes_only_selects(database: Engine) -> None:
         invoice = load_invoices()[0]
         repo.get_supplier_by_gstin(invoice.supplier_gstin)
         repo.find_ledger_entries(invoice.invoice_no, invoice.supplier_gstin)
+        repo.find_ledger_entries_by_invoice_no(invoice.invoice_no)
         repo.list_entries_for_supplier(invoice.supplier_gstin)
         repo.ledger_summary("2026-11")
     finally:

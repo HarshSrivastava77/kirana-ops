@@ -100,6 +100,18 @@ def find_ledger_entries(invoice_no: str, supplier_gstin: str) -> list[LedgerEntr
         return [_entry_data(entry, gstin) for entry, gstin in session.execute(statement)]
 
 
+def find_ledger_entries_by_invoice_no(invoice_no: str) -> list[LedgerEntryData]:
+    statement = (
+        select(LedgerEntry, Supplier.gstin)
+        .join(Supplier)
+        .where(LedgerEntry.invoice_no == invoice_no)
+        .options(selectinload(LedgerEntry.lines))
+        .order_by(LedgerEntry.id)
+    )
+    with get_session_factory()() as session:
+        return [_entry_data(entry, gstin) for entry, gstin in session.execute(statement)]
+
+
 def list_entries_for_supplier(gstin: str) -> list[LedgerEntryData]:
     with get_session_factory()() as session:
         return [
