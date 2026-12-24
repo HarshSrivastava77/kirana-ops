@@ -1,16 +1,25 @@
 import importlib.util
 import json
+import os
 import shutil
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 from types import ModuleType
 from unittest.mock import AsyncMock
 
 import pytest
+from sqlalchemy import Engine, create_engine, select
+from sqlalchemy.orm import Session, sessionmaker
 
+from kirana.agents import reconciler
 from kirana.agents.extractor import ExtractionResult
+from kirana.budget import RequestBudget
 from kirana.config import Settings
-from kirana.domain.models import InvoiceData
+from kirana.db import repo
+from kirana.db.schema import LedgerEntry
+from kirana.db.seed import seed_database
+from kirana.domain.models import InvoiceData, ReconIssue
 from kirana.llm import LLMRateLimitError, Usage
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,6 +36,7 @@ def load_eval_module(name: str) -> ModuleType:
 
 common = load_eval_module("common")
 runner = load_eval_module("run_extraction")
+recon_runner = load_eval_module("run_recon")
 
 
 @pytest.fixture
@@ -299,3 +309,355 @@ async def test_failed_extractions_count_in_accuracy_denominator(
     assert outcome.metrics.line_item_count_accuracy == 0.5
     assert outcome.metrics.avg_retries == 1.0
     assert outcome.summary.error_count == 1
+
+
+@pytest.fixture
+def recon_database(
+    tmp_path: Path, dataset: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[tuple[Engine, Path]]:
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    truth_path = tmp_path / "recon_truth.jsonl"
+    issues = seed_database(engine, truth_path=truth_path)
+    truth_path.write_text(
+        "".join(
+            issue.model_dump_json(exclude_none=True) + "\n"
+            for issue in issues
+            if issue.invoice_no in {"INV-1001", "INV-1002", "INV-1003"}
+        ),
+        encoding="utf-8",
+        newline="\n",
+    )
+    factory = sessionmaker(bind=engine)
+    monkeypatch.setattr(repo, "get_session_factory", lambda: factory)
+    monkeypatch.setattr(reconciler, "get_settings", lambda: settings)
+    yield engine, truth_path
+    engine.dispose()
+
+
+async def mocked_explanation(
+    messages: list[object], model: str, *, budget: RequestBudget
+) -> tuple[str, Usage]:
+    usage = Usage(prompt_tokens=2, completion_tokens=1, model=model)
+    budget.charge(usage)
+    return "- Please check the reported difference.", usage
+
+
+@pytest.fixture
+def recon_calls(dataset: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[AsyncMock, AsyncMock]:
+    async def extract(path: Path, budget: RequestBudget) -> ExtractionResult:
+        result = prediction(path, dataset)
+        budget.charge(result.usage)
+        return result
+
+    extracted = AsyncMock(side_effect=extract)
+    explained = AsyncMock(side_effect=mocked_explanation)
+    monkeypatch.setattr(recon_runner, "extract_invoice", extracted)
+    monkeypatch.setattr(reconciler.llm, "chat", explained)
+    return extracted, explained
+
+
+def extraction_cache(
+    dataset: Path,
+    results_dir: Path,
+    settings: Settings,
+    name: str,
+    count: int = 3,
+) -> Path:
+    rows = (dataset / "invoices_truth.jsonl").read_text().splitlines()
+    paths = [
+        dataset / "invoices_truth.jsonl",
+        *(dataset / "invoices" / json.loads(row)["file_name"] for row in rows),
+    ]
+    store = common.ResultStore(
+        name,
+        fingerprint=common.build_fingerprint(settings, paths),
+        total_items=3,
+        results_dir=results_dir,
+    )
+    for row in rows[:count]:
+        invoice = InvoiceData.model_validate_json(row)
+        record = common.ItemResult(
+            id=invoice.invoice_no,
+            latency_ms=1,
+            throttle_seconds=0,
+            usage=Usage(prompt_tokens=10, completion_tokens=5, model=settings.llm_model),
+            error=None,
+            retries_used=0,
+            data={
+                **runner.score_invoice(invoice, invoice),
+                "invoice": invoice.model_dump(mode="json"),
+            },
+        )
+        metrics = runner._metrics([*store.result.items.values(), record])
+        store.record(record, metrics=metrics.model_dump(mode="json"))
+    return store.path
+
+
+@pytest.mark.asyncio
+async def test_recon_runner_extracts_and_scores_seeded_issues(
+    tmp_path: Path,
+    dataset: Path,
+    settings: Settings,
+    recon_database: tuple[Engine, Path],
+    recon_calls: tuple[AsyncMock, AsyncMock],
+) -> None:
+    outcome = await recon_runner.run(
+        "recon_unit",
+        data_dir=dataset,
+        truth_path=recon_database[1],
+        results_dir=tmp_path / "results",
+        settings=settings,
+    )
+    assert outcome.exit_code == 0 and outcome.summary.complete
+    assert outcome.metrics.n == 3
+    assert outcome.metrics.overall.true_positives == 2
+    assert outcome.metrics.overall.precision == outcome.metrics.overall.recall == 1
+    assert outcome.metrics.overall.f1 == 1
+    assert outcome.metrics.per_issue_type["gstin_mismatch"].true_positives == 1
+    assert outcome.metrics.per_issue_type["wrong_tax_slab"].true_positives == 1
+    assert outcome.metrics.false_positives == []
+    assert recon_calls[0].await_count == 3 and recon_calls[1].await_count == 2
+    assert outcome.summary.total_tokens == 51
+    assert b"\r" not in outcome.result_path.read_bytes()
+
+
+@pytest.mark.asyncio
+async def test_recon_reuses_latest_compatible_cache_and_extracts_missing_items(
+    tmp_path: Path,
+    dataset: Path,
+    settings: Settings,
+    recon_database: tuple[Engine, Path],
+    recon_calls: tuple[AsyncMock, AsyncMock],
+) -> None:
+    results_dir = tmp_path / "results"
+    older = extraction_cache(dataset, results_dir, settings, "extraction_old")
+    newer = extraction_cache(dataset, results_dir, settings, "extraction_new", count=1)
+    os.utime(older, (10, 10))
+    os.utime(newer, (20, 20))
+    outcome = await recon_runner.run(
+        "recon_unit",
+        data_dir=dataset,
+        truth_path=recon_database[1],
+        results_dir=results_dir,
+        settings=settings,
+    )
+    assert recon_calls[0].await_count == 2
+    assert outcome.summary.total_tokens == 36
+    saved = common.RunResult.model_validate_json(outcome.result_path.read_text())
+    assert saved.items["INV-1001"].data["extraction_run"] == "extraction_new"
+    assert saved.items["INV-1001"].data["extraction_source"] == "cache"
+    assert saved.items["INV-1002"].data["extraction_source"] == "extractor"
+
+
+@pytest.mark.asyncio
+async def test_recon_does_not_reuse_another_models_cache(
+    tmp_path: Path,
+    dataset: Path,
+    settings: Settings,
+    recon_database: tuple[Engine, Path],
+    recon_calls: tuple[AsyncMock, AsyncMock],
+) -> None:
+    old = settings.model_copy(update={"llm_model": "groq/other-model"})
+    extraction_cache(dataset, tmp_path / "results", old, "extraction_old")
+    await recon_runner.run(
+        "recon_unit",
+        data_dir=dataset,
+        truth_path=recon_database[1],
+        results_dir=tmp_path / "results",
+        settings=settings,
+    )
+    assert recon_calls[0].await_count == 3
+
+
+@pytest.mark.asyncio
+async def test_recon_limit_and_resume_skip_completed_invoices(
+    tmp_path: Path,
+    dataset: Path,
+    settings: Settings,
+    recon_database: tuple[Engine, Path],
+    recon_calls: tuple[AsyncMock, AsyncMock],
+) -> None:
+    kwargs = dict(
+        data_dir=dataset,
+        truth_path=recon_database[1],
+        results_dir=tmp_path / "results",
+        settings=settings,
+    )
+    first = await recon_runner.run("recon_unit", limit=1, **kwargs)
+    assert first.summary.completed_items == 1 and not first.summary.complete
+    resumed = await recon_runner.run("recon_unit", **kwargs)
+    assert resumed.summary.complete and recon_calls[0].await_count == 3
+    assert len({call.args[0].name for call in recon_calls[0].await_args_list}) == 3
+
+
+@pytest.mark.asyncio
+async def test_recon_rate_limit_leaves_pending_item_and_saves_usage(
+    tmp_path: Path,
+    dataset: Path,
+    settings: Settings,
+    recon_database: tuple[Engine, Path],
+    recon_calls: tuple[AsyncMock, AsyncMock],
+) -> None:
+    recon_calls[1].side_effect = LLMRateLimitError("rate limited")
+    kwargs = dict(
+        data_dir=dataset,
+        truth_path=recon_database[1],
+        results_dir=tmp_path / "results",
+        settings=settings,
+    )
+    outcome = await recon_runner.run("recon_unit", **kwargs)
+    assert outcome.exit_code == 3 and not outcome.summary.complete
+    saved = common.RunResult.model_validate_json(outcome.result_path.read_text())
+    assert list(saved.items) == ["INV-1001"]
+    assert saved.interruptions[0].item_id == "INV-1002"
+    assert saved.summary.total_tokens == 30
+    recon_calls[1].side_effect = mocked_explanation
+    resumed = await recon_runner.run("recon_unit", **kwargs)
+    assert resumed.summary.complete and resumed.summary.total_tokens == 66
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("changed", ["truth", "ledger"])
+async def test_recon_resume_refuses_changed_inputs(
+    tmp_path: Path,
+    dataset: Path,
+    settings: Settings,
+    changed: str,
+    recon_database: tuple[Engine, Path],
+    recon_calls: tuple[AsyncMock, AsyncMock],
+) -> None:
+    kwargs = dict(
+        data_dir=dataset,
+        truth_path=recon_database[1],
+        results_dir=tmp_path / "results",
+        settings=settings,
+    )
+    first = await recon_runner.run("recon_unit", limit=1, **kwargs)
+    original = first.result_path.read_bytes()
+    if changed == "truth":
+        text = recon_database[1].read_text()
+        recon_database[1].write_text(text + "\n", encoding="utf-8", newline="\n")
+    else:
+        with Session(recon_database[0]) as session, session.begin():
+            entry = session.scalars(select(LedgerEntry)).first()
+            assert entry is not None
+            entry.total += 1
+    with pytest.raises(ValueError, match="configuration changed"):
+        await recon_runner.run("recon_unit", **kwargs)
+    assert first.result_path.read_bytes() == original
+    assert recon_calls[0].await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_recon_missing_truth_stops_before_extraction(
+    tmp_path: Path,
+    dataset: Path,
+    settings: Settings,
+    recon_database: tuple[Engine, Path],
+    recon_calls: tuple[AsyncMock, AsyncMock],
+) -> None:
+    with pytest.raises(FileNotFoundError):
+        await recon_runner.run(
+            "recon_unit",
+            data_dir=dataset,
+            truth_path=tmp_path / "missing.jsonl",
+            results_dir=tmp_path / "results",
+            settings=settings,
+        )
+    recon_calls[0].assert_not_awaited()
+
+
+@pytest.mark.parametrize("wrong_hsn", [False, True])
+def test_recon_scores_false_positives_without_crediting_wrong_hsns(
+    tmp_path: Path, recon_database: tuple[Engine, Path], wrong_hsn: bool
+) -> None:
+    expected = next(
+        json.loads(line)
+        for line in recon_database[1].read_text().splitlines()
+        if json.loads(line)["type"] == "wrong_tax_slab"
+    )
+    detected = ReconIssue(
+        type="wrong_tax_slab",
+        invoice_no=expected["invoice_no"],
+        supplier_gstin=expected["supplier_gstin"],
+        details=f"HSN {'9999' if wrong_hsn else expected['hsn']} has a GST rate mismatch",
+        expected=expected["expected"],
+        found=expected["found"],
+    )
+    record = common.ItemResult(
+        id=expected["invoice_no"],
+        latency_ms=0,
+        throttle_seconds=0,
+        usage=Usage(prompt_tokens=0, completion_tokens=0, model="groq/test-model"),
+        error=None,
+        retries_used=0,
+        data={
+            "expected_issues": [expected],
+            "detected_issues": [detected.model_dump(mode="json")] * (1 if wrong_hsn else 2),
+        },
+    )
+    metrics = recon_runner.reconciliation_metrics([record])
+    assert len(metrics.false_positives) == 1
+    assert metrics.overall.false_positives == 1
+    assert metrics.overall.true_positives == (0 if wrong_hsn else 1)
+    assert metrics.overall.false_negatives == (1 if wrong_hsn else 0)
+
+
+@pytest.mark.asyncio
+async def test_recon_failed_extraction_counts_as_false_negative(
+    tmp_path: Path,
+    dataset: Path,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    recon_database: tuple[Engine, Path],
+    recon_calls: tuple[AsyncMock, AsyncMock],
+) -> None:
+    original = recon_calls[0].side_effect
+
+    async def fail_one(path: Path, budget: RequestBudget) -> ExtractionResult:
+        result = await original(path, budget)
+        if path.stem == "INV-1002":
+            return result.model_copy(update={"invoice": None, "error": "Extraction failed"})
+        return result
+
+    recon_calls[0].side_effect = fail_one
+    outcome = await recon_runner.run(
+        "recon_unit",
+        data_dir=dataset,
+        truth_path=recon_database[1],
+        results_dir=tmp_path / "results",
+        settings=settings,
+    )
+    assert outcome.metrics.overall.true_positives == 1
+    assert outcome.metrics.overall.false_negatives == 1
+    assert outcome.metrics.overall.recall == 0.5
+    assert outcome.summary.error_count == 1
+
+
+@pytest.mark.asyncio
+async def test_recon_latency_excludes_throttle(
+    tmp_path: Path,
+    dataset: Path,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    recon_database: tuple[Engine, Path],
+    recon_calls: tuple[AsyncMock, AsyncMock],
+) -> None:
+    original = recon_calls[0].side_effect
+    ticks = iter([10.0, 15.0])
+    monkeypatch.setattr(recon_runner, "perf_counter", lambda: next(ticks))
+
+    async def paced(path: Path, budget: RequestBudget) -> ExtractionResult:
+        budget.throttle_seconds = 2
+        return await original(path, budget)
+
+    recon_calls[0].side_effect = paced
+    outcome = await recon_runner.run(
+        "recon_unit",
+        limit=1,
+        data_dir=dataset,
+        truth_path=recon_database[1],
+        results_dir=tmp_path / "results",
+        settings=settings,
+    )
+    assert outcome.summary.p50_ms == 3000
