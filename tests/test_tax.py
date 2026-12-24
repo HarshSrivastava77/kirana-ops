@@ -35,3 +35,49 @@ def test_negative_tax_inputs_rejected(taxable: str, rate: str) -> None:
 def test_money_rejects_float() -> None:
     with pytest.raises(ValueError):
         money(1.5)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("taxable", "rate", "intra_state", "cgst", "sgst", "igst", "total"),
+    [
+        ("100", "0", True, "0.00", "0.00", "0.00", "0.00"),
+        ("100", "0", False, "0.00", "0.00", "0.00", "0.00"),
+        ("100", "18", True, "9.00", "9.00", "0.00", "18.00"),
+        ("100", "18", False, "0.00", "0.00", "18.00", "18.00"),
+        ("100.05", "5", True, "2.50", "2.50", "0.00", "5.00"),
+        ("100.20", "5", True, "2.51", "2.51", "0.00", "5.02"),
+        ("100.20", "5", False, "0.00", "0.00", "5.01", "5.01"),
+        (
+            "999999999999.99",
+            "18",
+            True,
+            "90000000000.00",
+            "90000000000.00",
+            "0.00",
+            "180000000000.00",
+        ),
+        (
+            "999999999999.99",
+            "18",
+            False,
+            "0.00",
+            "0.00",
+            "180000000000.00",
+            "180000000000.00",
+        ),
+    ],
+)
+def test_tax_rate_rounding_and_size_edges(
+    taxable: str,
+    rate: str,
+    intra_state: bool,
+    cgst: str,
+    sgst: str,
+    igst: str,
+    total: str,
+) -> None:
+    result = compute_tax(Decimal(taxable), Decimal(rate), intra_state)
+    assert result == TaxSplit(
+        cgst=Decimal(cgst), sgst=Decimal(sgst), igst=Decimal(igst), total_tax=Decimal(total)
+    )
+    assert all(value.as_tuple().exponent == -2 for value in result.model_dump().values())

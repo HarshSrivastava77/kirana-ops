@@ -155,3 +155,38 @@ def test_rate_search_whole_word_case_and_limit() -> None:
     assert search_rates("ric") == []
     assert search_rates("") == []
     assert len(search_rates("and")) == 5
+
+
+@pytest.mark.parametrize("field", ["taxable_total", "grand_total"])
+@pytest.mark.parametrize("delta", ["1.00", "-1.00", "1.01", "-1.01"])
+def test_invoice_total_tolerance_edges(invoice: InvoiceData, field: str, delta: str) -> None:
+    values = invoice.model_dump()
+    difference = Decimal(delta)
+    values[field] += difference
+    if field == "taxable_total":
+        values["grand_total"] += difference
+    if abs(difference) == Decimal("1.00"):
+        validated = InvoiceData.model_validate(values)
+        assert getattr(validated, field) == values[field]
+    else:
+        message = "Taxable total" if field == "taxable_total" else "Grand total"
+        with pytest.raises(ValidationError, match=message):
+            InvoiceData.model_validate(values)
+
+
+def test_intra_state_invoice_rejects_positive_igst(invoice: InvoiceData) -> None:
+    values = invoice.model_dump()
+    values.update(igst=Decimal("5.00"), grand_total=Decimal("110.00"))
+    with pytest.raises(ValidationError, match="Intra-state"):
+        InvoiceData.model_validate(values)
+
+
+def test_invoice_rejects_empty_line_items(invoice: InvoiceData) -> None:
+    values = invoice.model_dump()
+    values["line_items"] = []
+    with pytest.raises(ValidationError) as exc_info:
+        InvoiceData.model_validate(values)
+    assert any(
+        error["loc"] == ("line_items",) and error["type"] == "too_short"
+        for error in exc_info.value.errors()
+    )
