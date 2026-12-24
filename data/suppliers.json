@@ -1,0 +1,58 @@
+[
+  {
+    "name": "Bakshi Traders",
+    "gstin": "07VXRCS3321N1Z0",
+    "state_code": "07",
+    "phone": "+91 9001338908",
+    "email": "onikannan@example.test"
+  },
+  {
+    "name": "Mall Distributors",
+    "gstin": "07IEGYK0265D1Z6",
+    "state_code": "07",
+    "phone": "+91 9161559407",
+    "email": "radhakrishnanfarhan@example.test"
+  },
+  {
+    "name": "Pathak Wholesale Foods",
+    "gstin": "07VHYJC9310H1ZV",
+    "state_code": "07",
+    "phone": "+91 9164752553",
+    "email": "ekbal92@example.test"
+  },
+  {
+    "name": "Gade Traders",
+    "gstin": "27VKYYB6483H1ZH",
+    "state_code": "27",
+    "phone": "+91 9056413953",
+    "email": "prandhawa@example.test"
+  },
+  {
+    "name": "Dhar Distributors",
+    "gstin": "09IXSNS2388M1Z6",
+    "state_code": "09",
+    "phone": "+91 9532871012",
+    "email": "pahalbhatt@example.test"
+  },
+  {
+    "name": "Raj Wholesale Foods",
+    "gstin": "06RAVXD9784V1ZA",
+    "state_code": "06",
+    "phone": "+91 9845146270",
+    "email": "xiti28@example.test"
+  },
+  {
+    "name": "Misra Traders",
+    "gstin": "08LYFRY8932Q1ZS",
+    "state_code": "08",
+    "phone": "+91 9095701543",
+    "email": "khoslafarhan@example.test"
+  },
+  {
+    "name": "Sunder Distributors",
+    "gstin": "27RFIQT8227N1Z3",
+    "state_code": "27",
+    "phone": "+91 9383465787",
+    "email": "kotaumang@example.test"
+  }
+]
