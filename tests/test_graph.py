@@ -1,3 +1,6 @@
+import asyncio
+import os
+import sys
 from collections.abc import Callable, Iterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -7,11 +10,14 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.graph import StateGraph
-from sqlalchemy import Engine, create_engine, func, select
+from sqlalchemy import Engine, create_engine, delete, func, select
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from kirana import llm
 from kirana.agents import comms, extractor, gst_qa, reconciler, supervisor
 from kirana.agents.extractor import ExtractionResult
 from kirana.agents.gst_qa import QAResult
@@ -26,6 +32,8 @@ from kirana.graph.actions import ActionNotApproved, execute_action
 from kirana.graph.service import KiranaService, ThreadNotFound, ThreadNotInterrupted
 from kirana.graph.state import KiranaState
 from kirana.llm import Usage
+
+REAL_DECIDE = supervisor.decide
 
 
 @pytest.fixture
@@ -127,9 +135,37 @@ def make_service(engine: Engine, **settings: object) -> KiranaService:
     )
 
 
-def outbox_count(engine: Engine) -> int:
+def outbox_count(engine: Engine, thread_id: str | None = None) -> int:
     with Session(engine) as session:
-        return session.scalar(select(func.count()).select_from(Outbox)) or 0
+        statement = select(func.count()).select_from(Outbox)
+        if thread_id is not None:
+            statement = statement.where(Outbox.thread_id == thread_id)
+        return session.scalar(statement) or 0
+
+
+def script_full_path(
+    agents: dict[str, AsyncMock], monkeypatch: pytest.MonkeyPatch
+) -> tuple[list[str], AsyncMock]:
+    data = Path(__file__).resolve().parents[1] / "data"
+    rows = (data / "invoices_truth.jsonl").read_text(encoding="utf-8").splitlines()[:3]
+    invoices = [InvoiceData.model_validate_json(row) for row in rows]
+    usage = Usage(prompt_tokens=1, completion_tokens=1, model="groq/test-model")
+    agents["extract"].side_effect = [
+        ExtractionResult(invoice=invoice, retries_used=0, usage=usage, error=None)
+        for invoice in invoices
+    ]
+    report, explanation = agents["reconcile"].return_value
+    agents["reconcile"].return_value = (report.model_copy(update={"checked_count": 3}), explanation)
+    router = AsyncMock(
+        side_effect=[
+            (Route(next=next_node, reason="Next incomplete task"), usage)
+            for next_node in ("extractor", "reconciler", "comms", "FINISH")
+        ]
+    )
+    monkeypatch.setattr(supervisor, "decide", REAL_DECIDE)
+    monkeypatch.setattr(llm, "chat_json", router)
+    paths = [str(data / "invoices" / f"{invoice.invoice_no}.pdf") for invoice in invoices]
+    return paths, router
 
 
 @pytest.mark.parametrize("approved,resumed", [(False, False), (False, True), (True, False)])
@@ -165,21 +201,32 @@ def test_execute_action_writes_one_approved_outbox_row(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("decision", ["approve", "edit", "reject"])
 async def test_approval_interrupt_and_resume(
-    engine: Engine, invoice: InvoiceData, agents: dict[str, AsyncMock], decision: str
+    engine: Engine,
+    invoice: InvoiceData,
+    agents: dict[str, AsyncMock],
+    decision: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    paths, router = script_full_path(agents, monkeypatch)
     service = make_service(engine)
     thread = await service.start_thread()
-    await service.add_files(thread, ["invoice.pdf"])
+    await service.add_files(thread, paths)
     result = await service.send(thread, "check invoices and message supplier")
     assert result.interrupted and result.pending_action is not None
     assert result.pending_action.approved is False
     assert outbox_count(engine) == 0
+    paused = await service.get_state(thread)
+    assert len({item.invoice_no for item in paused.invoices}) == 3
+    assert [route.next for route in paused.route_history] == ["extractor", "reconciler", "comms"]
+    assert agents["extract"].await_count == 3
+    assert len(agents["reconcile"].call_args.args[0]) == 3
     edited = f"Please verify invoice {invoice.invoice_no}. Expected 100; found 110."
     payload = {"decision": decision}
     if decision == "edit":
         payload["body"] = edited
     resumed = await service.resume(thread, payload)
     assert not resumed.interrupted and resumed.final_text
+    assert resumed.finished_reason == "completed" and router.await_count == 4
     state = await service.get_state(thread)
     assert state.pending_action is None
     if decision == "reject":
@@ -195,6 +242,87 @@ async def test_approval_interrupt_and_resume(
         await service.resume(thread, {"decision": "approve"})
     assert outbox_count(engine) == (0 if decision == "reject" else 1)
     await service.aclose()
+
+
+@pytest.mark.db
+def test_postgres_kill_and_resume_queues_exactly_one_row(
+    agents: dict[str, AsyncMock],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    factory = asyncio.SelectorEventLoop if sys.platform == "win32" else None
+    with asyncio.Runner(loop_factory=factory) as runner:
+        runner.run(_postgres_kill_and_resume(agents, monkeypatch))
+
+
+async def _postgres_kill_and_resume(
+    agents: dict[str, AsyncMock],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    database_url = os.environ.get("DATABASE_URL", "")
+    if not database_url.startswith(("postgresql://", "postgresql+psycopg://")):
+        pytest.skip("Set DATABASE_URL to local Postgres to run this test")
+    url = make_url(database_url)
+    if url.host not in {"localhost", "127.0.0.1", "::1"} or (url.port or 5432) != 5432:
+        pytest.skip("This integration test requires local Postgres on port 5432")
+    database_url = url.set(drivername="postgresql+psycopg").render_as_string(hide_password=False)
+    settings = Settings(
+        _env_file=None,
+        app_env="test",
+        database_url=database_url,
+        request_timeout_seconds=30,
+        max_steps=12,
+    )
+    engine = create_engine(database_url, pool_pre_ping=True, connect_args={"connect_timeout": 5})
+    Outbox.__table__.create(engine, checkfirst=True)
+    paths, router = script_full_path(agents, monkeypatch)
+    first = KiranaService(settings)
+    second: KiranaService | None = None
+    thread: str | None = None
+    try:
+        thread = await first.start_thread()
+        assert first._graph is not None
+        first_saver = first._graph.checkpointer
+        assert isinstance(first_saver, AsyncPostgresSaver)
+        await first.add_files(thread, paths)
+        paused = await first.send(thread, "check invoices and message supplier")
+        assert paused.interrupted and paused.pending_action is not None
+        assert paused.pending_action.approved is False
+        assert outbox_count(engine, thread) == 0
+        await first.aclose()
+        assert first_saver.conn.closed
+
+        second = KiranaService(settings)
+        restored = await second.get_state(thread)
+        assert restored.interrupted and restored.pending_action == paused.pending_action
+        assert len(restored.invoices) == 3
+        assert second._graph is not None
+        assert isinstance(second._graph.checkpointer, AsyncPostgresSaver)
+        assert second._graph.checkpointer is not first_saver
+        result = await second.resume(thread, {"decision": "approve"})
+        assert not result.interrupted and result.finished_reason == "completed"
+        assert outbox_count(engine, thread) == 1
+        with Session(engine) as session:
+            row = session.scalars(select(Outbox).where(Outbox.thread_id == thread)).one()
+            assert row.body == paused.pending_action.body and row.edited is False
+        with pytest.raises(ThreadNotInterrupted):
+            await second.resume(thread, {"decision": "approve"})
+        assert outbox_count(engine, thread) == 1
+        assert router.await_count == 4 and agents["extract"].await_count == 3
+        agents["draft"].assert_awaited_once()
+    finally:
+        await first.aclose()
+        if second is not None:
+            await second.aclose()
+        try:
+            if thread is not None:
+                async with AsyncPostgresSaver.from_conn_string(
+                    service_module._conninfo(settings)
+                ) as cleanup:
+                    await cleanup.adelete_thread(thread)
+                with Session(engine) as session, session.begin():
+                    session.execute(delete(Outbox).where(Outbox.thread_id == thread))
+        finally:
+            engine.dispose()
 
 
 @pytest.mark.asyncio
