@@ -126,11 +126,23 @@ def test_pending_action_defaults(invoice: InvoiceData) -> None:
 
 
 def test_route_validation() -> None:
-    assert Route(next="extractor", reason="Read uploaded invoices").next == "extractor"
+    route = Route(next="extractor", reason="Read uploaded invoices")
+    assert route.next == "extractor" and route.out_of_scope is False
     with pytest.raises(ValidationError):
         Route(next="unknown", reason="Invalid route")
     with pytest.raises(ValidationError):
         Route(next="FINISH", reason="x" * 201)
+
+
+def test_route_out_of_scope_round_trip() -> None:
+    route = Route(next="FINISH", reason="Unsupported request", out_of_scope=True)
+    assert Route.model_validate_json(route.model_dump_json()).out_of_scope is True
+
+
+@pytest.mark.parametrize("value", ["true", "false", 1, 0])
+def test_route_out_of_scope_requires_boolean(value: str | int) -> None:
+    with pytest.raises(ValidationError):
+        Route(next="FINISH", reason="Unsupported request", out_of_scope=value)
 
 
 def test_rates_loaded_once_with_leading_zero_and_duplicate_hsns() -> None:
