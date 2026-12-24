@@ -227,10 +227,14 @@ def generate(output_dir: Path = DATA_DIR) -> None:
     for invoice in invoices:
         render_pdf(invoice_dir / invoice.file_name, invoice, buyer_name)
     (output_dir / "invoices_truth.jsonl").write_text(
-        "".join(invoice.model_dump_json() + "\n" for invoice in invoices), encoding="utf-8"
+        "".join(invoice.model_dump_json() + "\n" for invoice in invoices),
+        encoding="utf-8",
+        newline="\n",
     )
-    (output_dir / "suppliers.json").write_bytes(
-        TypeAdapter(list[Supplier]).dump_json(suppliers, indent=2) + b"\n"
+    (output_dir / "suppliers.json").write_text(
+        TypeAdapter(list[Supplier]).dump_json(suppliers, indent=2).decode("utf-8") + "\n",
+        encoding="utf-8",
+        newline="\n",
     )
     for number in (1001, 1004, 1009):
         name = f"INV-{number}.pdf"

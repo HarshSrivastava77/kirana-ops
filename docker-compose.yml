@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: kirana
+      POSTGRES_PASSWORD: kirana
+      POSTGRES_DB: kirana
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - kirana_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kirana -d kirana"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  kirana_pgdata:

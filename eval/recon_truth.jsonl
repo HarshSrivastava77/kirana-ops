@@ -1,0 +1,8 @@
+{"invoice_no":"INV-1002","supplier_gstin":"07IEGYK0265D1Z6","type":"gstin_mismatch","details":"Ledger row links to a supplier GSTIN with one invalid checksum character"}
+{"invoice_no":"INV-1003","supplier_gstin":"07VHYJC9310H1ZV","type":"wrong_tax_slab","details":"HSN 3401 GST rate recorded as 40% instead of 5%","hsn":"3401","expected":"5","found":"40"}
+{"invoice_no":"INV-1004","supplier_gstin":"27VKYYB6483H1ZH","type":"missing_in_ledger","details":"Invoice has no ledger entry"}
+{"invoice_no":"INV-1005","supplier_gstin":"09IXSNS2388M1Z6","type":"missing_in_ledger","details":"Invoice has no ledger entry"}
+{"invoice_no":"INV-1008","supplier_gstin":"27RFIQT8227N1Z3","type":"amount_mismatch","details":"Ledger total exceeds invoice total by INR 429.00"}
+{"invoice_no":"INV-1009","supplier_gstin":"07VXRCS3321N1Z0","type":"amount_mismatch","details":"Ledger total exceeds invoice total by INR 329.00"}
+{"invoice_no":"INV-1012","supplier_gstin":"27VKYYB6483H1ZH","type":"wrong_tax_slab","details":"HSN 0403 GST rate recorded as 0% instead of 5%","hsn":"0403","expected":"5","found":"0"}
+{"invoice_no":"INV-1017","supplier_gstin":"07VXRCS3321N1Z0","type":"duplicate","details":"Invoice is recorded twice for the same supplier"}

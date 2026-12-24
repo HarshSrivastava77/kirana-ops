@@ -66,6 +66,13 @@ def test_generator_is_deterministic(generated: Path, tmp_path: Path) -> None:
         assert original.read_bytes() == (second / "invoices" / original.name).read_bytes()
 
 
+def test_json_outputs_use_lf_newlines(generated: Path) -> None:
+    for name in ("invoices_truth.jsonl", "suppliers.json"):
+        content = (generated / name).read_bytes()
+        assert b"\r" not in content
+        assert content.endswith(b"\n")
+
+
 def test_twenty_valid_invoices_and_alternating_layouts(generated: Path) -> None:
     invoices = read_truth(generated)
     assert len(invoices) == 20
