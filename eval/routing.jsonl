@@ -1,0 +1,30 @@
+{"id":"r01","text":"Pull the details out of the invoices I just uploaded.","lang":"en","state_hint":"files_uploaded_not_extracted","expected_agent":"extractor"}
+{"id":"r02","text":"I've added three supplier bills, please process them.","lang":"en","state_hint":"files_uploaded_not_extracted","expected_agent":"extractor"}
+{"id":"r03","text":"Check the GST on these invoices.","lang":"en","state_hint":"files_uploaded_not_extracted","expected_agent":"extractor"}
+{"id":"r04","text":"Jo invoice abhi upload kiye, unka data nikaalo.","lang":"hinglish","state_hint":"files_uploaded_not_extracted","expected_agent":"extractor"}
+{"id":"r05","text":"Naye bills daale hain, inko padh ke batao kya likha hai.","lang":"hinglish","state_hint":"files_uploaded_not_extracted","expected_agent":"extractor"}
+{"id":"r06","text":"In bills ka GST check karo.","lang":"hinglish","state_hint":"files_uploaded_not_extracted","expected_agent":"extractor"}
+{"id":"r07","text":"Match these invoices against my ledger.","lang":"en","state_hint":"invoices_extracted","expected_agent":"reconciler"}
+{"id":"r08","text":"Are any of these bills missing from my books?","lang":"en","state_hint":"invoices_extracted","expected_agent":"reconciler"}
+{"id":"r09","text":"Did I record the right amounts for these invoices?","lang":"en","state_hint":"invoices_extracted","expected_agent":"reconciler"}
+{"id":"r10","text":"Ledger se invoices milao, kuch gadbad hai kya?","lang":"hinglish","state_hint":"invoices_extracted","expected_agent":"reconciler"}
+{"id":"r11","text":"Koi bill khaate mein chadhna reh gaya kya?","lang":"hinglish","state_hint":"invoices_extracted","expected_agent":"reconciler"}
+{"id":"r12","text":"Dekho kahin same bill do baar toh entry nahi hua.","lang":"hinglish","state_hint":"invoices_extracted","expected_agent":"reconciler"}
+{"id":"r13","text":"What GST rate applies to packaged tea?","lang":"en","state_hint":"any","expected_agent":"gst_qa"}
+{"id":"r14","text":"Is GST charged on fresh milk?","lang":"en","state_hint":"any","expected_agent":"gst_qa"}
+{"id":"r15","text":"When should I charge IGST instead of CGST and SGST?","lang":"en","state_hint":"any","expected_agent":"gst_qa"}
+{"id":"r16","text":"Soap pe kitna GST lagta hai?","lang":"hinglish","state_hint":"any","expected_agent":"gst_qa"}
+{"id":"r17","text":"Paneer pe GST hai ya nahi?","lang":"hinglish","state_hint":"any","expected_agent":"gst_qa"}
+{"id":"r18","text":"Dusre state se maal mangaya toh kaunsa GST lagega?","lang":"hinglish","state_hint":"any","expected_agent":"gst_qa"}
+{"id":"r19","text":"Draft a message to the supplier about the wrong GSTIN.","lang":"en","state_hint":"recon_done_with_issues","expected_agent":"comms"}
+{"id":"r20","text":"Write to the distributor asking for a corrected invoice.","lang":"en","state_hint":"recon_done_with_issues","expected_agent":"comms"}
+{"id":"r21","text":"Tell the supplier their bill amount doesn't match my records.","lang":"en","state_hint":"recon_done_with_issues","expected_agent":"comms"}
+{"id":"r22","text":"Supplier ko message likho ki GST rate galat lagaya hai.","lang":"hinglish","state_hint":"recon_done_with_issues","expected_agent":"comms"}
+{"id":"r23","text":"Distributor ko bolo naya bill bheje, amount galat hai.","lang":"hinglish","state_hint":"recon_done_with_issues","expected_agent":"comms"}
+{"id":"r24","text":"Jinke bill mein gadbad hai unko message draft karo.","lang":"hinglish","state_hint":"recon_done_with_issues","expected_agent":"comms"}
+{"id":"r25","text":"Thanks, that's all for today.","lang":"en","state_hint":"any","expected_agent":"FINISH"}
+{"id":"r26","text":"Book a train ticket to Delhi for me.","lang":"en","state_hint":"any","expected_agent":"FINISH"}
+{"id":"r27","text":"What's the weather tomorrow?","lang":"en","state_hint":"any","expected_agent":"FINISH"}
+{"id":"r28","text":"Bas itna hi, shukriya.","lang":"hinglish","state_hint":"any","expected_agent":"FINISH"}
+{"id":"r29","text":"Mere liye cricket score batao.","lang":"hinglish","state_hint":"any","expected_agent":"FINISH"}
+{"id":"r30","text":"Theek hai, baad mein baat karte hain.","lang":"hinglish","state_hint":"any","expected_agent":"FINISH"}
