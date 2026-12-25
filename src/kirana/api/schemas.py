@@ -22,6 +22,10 @@ class StatusResponse(BaseModel):
     status: Literal["ok"] = "ok"
 
 
+class ReadinessResponse(BaseModel):
+    status: Literal["ok", "unavailable"]
+
+
 class MessageRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]

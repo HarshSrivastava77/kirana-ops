@@ -26,6 +26,15 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pytest -q -m "not live"
 
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API image
+        run: docker build .
+      - name: Build local frontend image
+        run: docker build frontend
+
   frontend:
     runs-on: ubuntu-latest
     defaults:

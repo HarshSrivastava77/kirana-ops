@@ -67,10 +67,14 @@ async def authenticate(request: Request) -> Principal:
             raise HTTPException(401, "Invalid or expired session") from None
         principal = Principal(kind="session", sid=claims.sid)
     request.state.principal = principal
+    if not request.app.state.startup_ready:
+        raise HTTPException(503, "Service is not ready")
     return principal
 
 
 def rate_key(request: Request) -> str:
-    principal: Principal = request.state.principal
+    principal: Principal | None = getattr(request.state, "principal", None)
     ip = request.client.host if request.client else "unknown"
+    if principal is None:
+        return f"anonymous:{ip}"
     return f"{principal.kind}:{principal.sid}:{ip}"

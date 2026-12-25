@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -23,6 +23,7 @@ from kirana.api.schemas import (
     FilesResponse,
     MessageRequest,
     MessageResponse,
+    ReadinessResponse,
     SessionResponse,
     StateResponse,
     StatusResponse,
@@ -32,6 +33,7 @@ from kirana.api.security import Principal, authenticate, issue_session, rate_key
 from kirana.budget import DeadlineExceeded
 from kirana.config import Settings
 from kirana.db.schema import Thread
+from kirana.db.session import DatabaseStartupError, create_db_engine, retry_startup
 from kirana.graph.service import (
     KiranaService,
     RunResult,
@@ -67,6 +69,10 @@ def loop_factory() -> asyncio.AbstractEventLoop:
     return asyncio.new_event_loop()
 
 
+def _unavailable(status_code: int = 503) -> JSONResponse:
+    return JSONResponse(ReadinessResponse(status="unavailable").model_dump(), status_code)
+
+
 class SafeRequestMiddleware:
     def __init__(self, app: ASGIApp, settings: Settings) -> None:
         self.app = app
@@ -77,6 +83,7 @@ class SafeRequestMiddleware:
             await self.app(scope, receive, send)
             return
         request_id = uuid4().hex
+        is_readiness = scope["method"] == "GET" and scope["path"] == "/ready"
         scope.setdefault("state", {})["request_id"] = request_id
         started = False
 
@@ -93,6 +100,11 @@ class SafeRequestMiddleware:
         match = re.fullmatch(r"/threads/([0-9a-f]{32})/[^/]+", scope["path"])
         thread_id = match[1] if match else None
         tracer: RequestTracer = scope["app"].state.tracer
+        if not scope["app"].state.startup_ready and scope["path"] == "/session":
+            await JSONResponse({"detail": "Service is not ready"}, 503)(
+                scope, receive, send_response
+            )
+            return
         try:
             with tracer.trace(request_id, thread_id):
                 await asyncio.wait_for(
@@ -101,7 +113,11 @@ class SafeRequestMiddleware:
                 )
             return
         except (TimeoutError, DeadlineExceeded):
-            response = JSONResponse({"detail": "Request timed out, try again later"}, 504)
+            response = (
+                _unavailable()
+                if is_readiness
+                else JSONResponse({"detail": "Request timed out, try again later"}, 504)
+            )
         except LLMRateLimitError:
             response = JSONResponse({"detail": "The AI service is busy, try again later"}, 429)
         except Exception as exc:
@@ -114,7 +130,9 @@ class SafeRequestMiddleware:
                     "error_type": type(exc).__name__,
                 },
             )
-            response = JSONResponse({"request_id": request_id}, 500)
+            response = (
+                _unavailable() if is_readiness else JSONResponse({"request_id": request_id}, 500)
+            )
         if not started:
             await response(scope, receive, send_response)
 
@@ -166,7 +184,7 @@ def create_app(
     settings = settings or Settings()
     engine = None
     if session_factory is None:
-        engine = create_engine(settings.database_url.get_secret_value(), pool_pre_ping=True)
+        engine = create_db_engine(settings)
         session_factory = sessionmaker(engine, expire_on_commit=False)
     factory = session_factory
     service = service or KiranaService(settings, session_factory=factory)
@@ -178,9 +196,23 @@ def create_app(
             logging.getLogger(name).setLevel(logging.WARNING)
         tracer = RequestTracer(settings)
         app.state.tracer = tracer
-        try:
+        app.state.startup_ready = False
+
+        async def initialize() -> None:
             await asyncio.to_thread(_prepare_database, factory)
             await service.initialize()
+
+        try:
+            await asyncio.to_thread(settings.upload_dir.mkdir, parents=True, exist_ok=True)
+            try:
+                await retry_startup(initialize)
+            except DatabaseStartupError as error:
+                logger.exception(
+                    "Database startup failed",
+                    extra={"node": "startup", "error_type": type(error).__name__},
+                )
+            else:
+                app.state.startup_ready = True
             yield
         finally:
             await service.aclose()
@@ -197,6 +229,8 @@ def create_app(
 
     @app.exception_handler(RateLimitExceeded)
     async def rate_limited(request: Request, exc: RateLimitExceeded) -> JSONResponse:
+        if request.method == "GET" and request.url.path == "/ready":
+            return _unavailable(429)
         return JSONResponse({"detail": "Too many requests, try again later"}, 429)
 
     @app.exception_handler(RequestValidationError)
@@ -231,16 +265,16 @@ def create_app(
     async def session(request: Request) -> SessionResponse:
         return issue_session(settings)
 
-    @app.get("/ready", response_model=StatusResponse)
-    @limited
-    async def ready(request: Request, principal: Identity) -> StatusResponse:
-        if not service.is_ready:
-            raise HTTPException(503, "Service is not ready")
+    @app.get("/ready", response_model=ReadinessResponse)
+    @limiter.limit("60/minute", key_func=get_remote_address)
+    async def ready(request: Request) -> ReadinessResponse | JSONResponse:
+        if not app.state.startup_ready or not service.is_ready:
+            return _unavailable()
         try:
             await asyncio.to_thread(_check_database, factory)
         except Exception:
-            raise HTTPException(503, "Service is not ready") from None
-        return StatusResponse()
+            return _unavailable()
+        return ReadinessResponse(status="ok")
 
     @app.post("/threads", response_model=ThreadResponse)
     @limited

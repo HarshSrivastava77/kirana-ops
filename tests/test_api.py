@@ -1,4 +1,5 @@
 import asyncio
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
@@ -102,12 +103,72 @@ def new_thread(client: TestClient, headers: dict[str, str] | None = None) -> str
     return response.json()["thread_id"]
 
 
-def test_health_is_public_and_other_routes_require_auth(tmp_path: Path) -> None:
+def test_health_and_readiness_are_public_and_data_routes_require_auth(tmp_path: Path) -> None:
     with api_context(tmp_path) as (client, _, _):
         assert client.get("/health").json() == {"status": "ok"}
         assert client.post("/threads").status_code == 401
-        assert client.get("/ready").status_code == 401
+        readiness = client.get("/ready")
+        assert readiness.status_code == 200 and readiness.json() == {"status": "ok"}
         assert client.get("/ready", headers=HEADERS).json() == {"status": "ok"}
+        thread = new_thread(client)
+        assert client.get(f"/threads/{thread}/state").status_code == 401
+
+
+def test_readiness_database_failure_has_only_unavailable_status(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with api_context(tmp_path) as (client, _, _):
+        check = MagicMock(side_effect=RuntimeError("private host credentials version details"))
+        monkeypatch.setattr(api_main, "_check_database", check)
+        response = client.get("/ready")
+        assert response.status_code == 503
+        assert response.json() == {"status": "unavailable"}
+        check.assert_called_once()
+
+
+def test_readiness_requires_initialized_graph(tmp_path: Path) -> None:
+    with api_context(tmp_path) as (client, fake, _):
+        fake.is_ready = False
+        response = client.get("/ready")
+        assert response.status_code == 503 and response.json() == {"status": "unavailable"}
+
+
+def test_readiness_deadline_uses_the_same_minimal_unavailable_response(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def stalled_check(factory: object) -> None:
+        time.sleep(0.1)
+
+    with api_context(tmp_path, request_timeout_seconds=0.02) as (client, _, _):
+        monkeypatch.setattr(api_main, "_check_database", stalled_check)
+        response = client.get("/ready")
+        assert response.status_code == 503 and response.json() == {"status": "unavailable"}
+
+
+def test_public_readiness_has_its_own_per_ip_limit(tmp_path: Path) -> None:
+    with api_context(tmp_path, rate_limit="1/hour") as (client, _, _):
+        assert client.post("/threads", headers=HEADERS).status_code == 200
+        assert client.post("/threads", headers=HEADERS).status_code == 429
+        for _ in range(60):
+            assert client.get("/ready").status_code == 200
+        limited = client.get("/ready")
+        assert limited.status_code == 429 and limited.json() == {"status": "unavailable"}
+        with TestClient(client.app, client=("another-ip", 50001)) as other:
+            response = other.get("/ready")
+            assert response.status_code == 200 and response.json() == {"status": "ok"}
+        assert client.post("/threads").status_code == 401
+
+
+def test_wake_up_health_polls_do_not_consume_readiness_or_application_limits(
+    tmp_path: Path,
+) -> None:
+    with api_context(tmp_path, rate_limit="1/hour") as (client, _, _):
+        for _ in range(60):
+            assert client.get("/health").status_code == 200
+        assert client.get("/ready").status_code == 200
+        assert client.post("/threads", headers=HEADERS).status_code == 200
 
 
 def test_thread_routes_with_api_key(tmp_path: Path) -> None:

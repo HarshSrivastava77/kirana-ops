@@ -11,13 +11,14 @@ from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command, StateSnapshot
 from pydantic import BaseModel, Field
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from kirana.agents.gst_qa import QAResult
 from kirana.budget import DeadlineExceeded, RequestBudget
 from kirana.config import Settings
 from kirana.db.schema import Thread
+from kirana.db.session import create_db_engine, retry_startup
 from kirana.domain.models import (
     InvoiceData,
     LineItem,
@@ -119,36 +120,42 @@ class KiranaService:
         async with self._init_lock:
             if self._graph is not None:
                 return
-            stack = AsyncExitStack()
-            try:
-                saver = self._provided_checkpointer
-                if saver is None:
-                    saver = await stack.enter_async_context(
+            await retry_startup(self._initialize_once)
+
+    async def _initialize_once(self) -> None:
+        stack = AsyncExitStack()
+        try:
+            saver = self._provided_checkpointer
+            if saver is None:
+                saver = await asyncio.wait_for(
+                    stack.enter_async_context(
                         AsyncPostgresSaver.from_conn_string(
                             _conninfo(self.settings), serde=_serializer()
                         )
-                    )
-                    await saver.setup()
-                elif isinstance(saver.serde, JsonPlusSerializer):
-                    saver.serde = _serializer()
-                if self._session_factory is None:
-                    self._engine = create_engine(
-                        self.settings.database_url.get_secret_value(), pool_pre_ping=True
-                    )
-                    self._session_factory = sessionmaker(bind=self._engine, expire_on_commit=False)
-                self._graph = build_graph(
-                    GraphDeps(
-                        settings=self.settings,
-                        checkpointer=saver,
-                        session_factory=self._session_factory,
-                    )
+                    ),
+                    timeout=3,
                 )
-                self._stack = stack
-            except BaseException:
-                await stack.aclose()
-                if self._engine is not None:
-                    self._engine.dispose()
-                raise
+                await saver.setup()
+            elif isinstance(saver.serde, JsonPlusSerializer):
+                saver.serde = _serializer()
+            if self._session_factory is None:
+                self._engine = create_db_engine(self.settings)
+                self._session_factory = sessionmaker(bind=self._engine, expire_on_commit=False)
+            self._graph = build_graph(
+                GraphDeps(
+                    settings=self.settings,
+                    checkpointer=saver,
+                    session_factory=self._session_factory,
+                )
+            )
+            self._stack = stack
+        except BaseException:
+            await stack.aclose()
+            if self._engine is not None:
+                self._engine.dispose()
+                self._engine = None
+                self._session_factory = None
+            raise
 
     def _config(self, thread_id: str) -> dict[str, object]:
         return {
