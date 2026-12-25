@@ -25,7 +25,7 @@ from kirana.budget import BudgetExceeded, DeadlineExceeded
 from kirana.config import Settings
 from kirana.db import repo
 from kirana.db.repo import SupplierData
-from kirana.db.schema import Base, Outbox
+from kirana.db.schema import Base, Outbox, Thread
 from kirana.domain.models import InvoiceData, PendingAction, ReconIssue, ReconReport, Route
 from kirana.graph import service as service_module
 from kirana.graph.actions import ActionNotApproved, execute_action
@@ -209,7 +209,11 @@ async def test_approval_interrupt_and_resume(
 ) -> None:
     paths, router = script_full_path(agents, monkeypatch)
     service = make_service(engine)
-    thread = await service.start_thread()
+    thread = await service.start_thread(owner_sid="a" * 32)
+    with Session(engine) as session:
+        owner = session.get(Thread, thread)
+        assert owner is not None and owner.owner_sid == "a" * 32
+        assert owner.created_at is not None
     await service.add_files(thread, paths)
     result = await service.send(thread, "check invoices and message supplier")
     assert result.interrupted and result.pending_action is not None
@@ -273,7 +277,7 @@ async def _postgres_kill_and_resume(
         max_steps=12,
     )
     engine = create_engine(database_url, pool_pre_ping=True, connect_args={"connect_timeout": 5})
-    Outbox.__table__.create(engine, checkfirst=True)
+    Base.metadata.create_all(engine)
     paths, router = script_full_path(agents, monkeypatch)
     first = KiranaService(settings)
     second: KiranaService | None = None
@@ -321,6 +325,7 @@ async def _postgres_kill_and_resume(
                     await cleanup.adelete_thread(thread)
                 with Session(engine) as session, session.begin():
                     session.execute(delete(Outbox).where(Outbox.thread_id == thread))
+                    session.execute(delete(Thread).where(Thread.id == thread))
         finally:
             engine.dispose()
 

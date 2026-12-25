@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from kirana.agents.gst_qa import QAResult
 from kirana.budget import DeadlineExceeded, RequestBudget
 from kirana.config import Settings
+from kirana.db.schema import Thread
 from kirana.domain.models import (
     InvoiceData,
     LineItem,
@@ -179,7 +180,16 @@ class KiranaService:
             raise ThreadNotFound("Thread not found")
         return snapshot
 
-    async def start_thread(self) -> str:
+    @property
+    def is_ready(self) -> bool:
+        return self._graph is not None and not self._closed
+
+    def _store_owner(self, thread_id: str, owner_sid: str) -> None:
+        assert self._session_factory is not None
+        with self._session_factory() as session, session.begin():
+            session.add(Thread(id=thread_id, owner_sid=owner_sid))
+
+    async def start_thread(self, owner_sid: str = "scripts") -> str:
         thread_id = uuid4().hex
         async with self._request(thread_id):
             assert self._graph is not None
@@ -190,6 +200,7 @@ class KiranaService:
                 if name != "interrupted"
             }
             await self._graph.aupdate_state(self._config(thread_id), values, as_node="finalize")
+            await asyncio.to_thread(self._store_owner, thread_id, owner_sid)
         return thread_id
 
     async def add_files(self, thread_id: str, paths: list[str]) -> None:

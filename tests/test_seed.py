@@ -41,6 +41,7 @@ def test_schema_columns_and_money_types(engine: Engine) -> None:
         "ledger_entry_lines",
         "invoices",
         "outbox",
+        "threads",
     }
     assert Supplier.__table__.c.gstin.unique
     assert LedgerEntry.__table__.c.supplier_id.foreign_keys
