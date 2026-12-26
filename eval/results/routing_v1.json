@@ -1,0 +1,747 @@
+{
+  "name": "routing_v1",
+  "fingerprint": {
+    "digest": "00aa706c9c808d3ce53e3840377ddcfdaed77ac270fefc2210f351b0c43a8aa2",
+    "configuration": {
+      "llm_model": "groq/openai/gpt-oss-120b",
+      "router_model": "groq/qwen/qwen3.8-27b",
+      "llm_timeout_seconds": 30.0,
+      "llm_max_attempts": 2,
+      "llm_min_interval_seconds": 0.0,
+      "eval_min_interval_seconds": 12.0,
+      "llm_prices_inr_per_million": {},
+      "graph_token_budget": 40000,
+      "request_timeout_seconds": 120.0,
+      "max_steps": 12,
+      "max_retries_extract": 2,
+      "evaluation": "routing"
+    },
+    "source_hash": "1bb983ed98515784a41fe9166029077f5623ce1d7a2fa52dec9a5abc8e6e6409",
+    "prompts_hash": "929791d4710ff17b31de710e6087eedd614a5a78435e992baee67b5a6c0c8987",
+    "dataset_hash": "22e375169ba96ef74579abc0c0cbba3984f6744c0b53da7ed8d67ef371f70a3d",
+    "evaluator_hash": "9dc63914b9c111c537346178090ccd91209ec5bcfb4e9b9ae3beee854be81b13"
+  },
+  "total_items": 30,
+  "items": {
+    "r01": {
+      "id": "r01",
+      "latency_ms": 552.3518000118202,
+      "throttle_seconds": 0.0,
+      "usage": {
+        "prompt_tokens": 439,
+        "completion_tokens": 34,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "en",
+        "state_hint": "files_uploaded_not_extracted",
+        "expected_agent": "extractor",
+        "route": {
+          "next": "extractor",
+          "reason": "User requested extraction of uploaded invoice details; no extraction has been completed yet.",
+          "out_of_scope": false
+        }
+      }
+    },
+    "r02": {
+      "id": "r02",
+      "latency_ms": 348.83459999400657,
+      "throttle_seconds": 11.593000000008033,
+      "usage": {
+        "prompt_tokens": 439,
+        "completion_tokens": 43,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "en",
+        "state_hint": "files_uploaded_not_extracted",
+        "expected_agent": "extractor",
+        "route": {
+          "next": "extractor",
+          "reason": "Three new supplier bills were added and none have been extracted yet; extraction is the first prerequisite before reconciliation or comms.",
+          "out_of_scope": false
+        }
+      }
+    },
+    "r03": {
+      "id": "r03",
+      "latency_ms": 265.72769999620505,
+      "throttle_seconds": 11.639999999999418,
+      "usage": {
+        "prompt_tokens": 435,
+        "completion_tokens": 30,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "en",
+        "state_hint": "files_uploaded_not_extracted",
+        "expected_agent": "extractor",
+        "route": {
+          "next": "extractor",
+          "reason": "Invoices must be extracted before GST can be checked.",
+          "out_of_scope": false
+        }
+      }
+    },
+    "r04": {
+      "id": "r04",
+      "latency_ms": 517.5314999942202,
+      "throttle_seconds": 0.0,
+      "usage": {
+        "prompt_tokens": 443,
+        "completion_tokens": 37,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "hinglish",
+        "state_hint": "files_uploaded_not_extracted",
+        "expected_agent": "extractor",
+        "route": {
+          "next": "extractor",
+          "reason": "User requested extraction of data from the uploaded invoice file, which is the first prerequisite step.",
+          "out_of_scope": false
+        }
+      }
+    },
+    "r05": {
+      "id": "r05",
+      "latency_ms": 255.83030001143925,
+      "throttle_seconds": 11.546999999991385,
+      "usage": {
+        "prompt_tokens": 449,
+        "completion_tokens": 40,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "hinglish",
+        "state_hint": "files_uploaded_not_extracted",
+        "expected_agent": "extractor",
+        "route": {
+          "next": "extractor",
+          "reason": "User uploaded new bills and wants them read; extraction is the first required step before any reconciliation or reporting.",
+          "out_of_scope": false
+        }
+      }
+    },
+    "r06": {
+      "id": "r06",
+      "latency_ms": 248.99049999658018,
+      "throttle_seconds": 11.76600000000326,
+      "usage": {
+        "prompt_tokens": 436,
+        "completion_tokens": 31,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "hinglish",
+        "state_hint": "files_uploaded_not_extracted",
+        "expected_agent": "extractor",
+        "route": {
+          "next": "extractor",
+          "reason": "Files must be extracted before GST checks or reconciliation can proceed.",
+          "out_of_scope": false
+        }
+      }
+    },
+    "r07": {
+      "id": "r07",
+      "latency_ms": 261.67909998912364,
+      "throttle_seconds": 11.764999999999418,
+      "usage": {
+        "prompt_tokens": 435,
+        "completion_tokens": 35,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "en",
+        "state_hint": "invoices_extracted",
+        "expected_agent": "reconciler",
+        "route": {
+          "next": "reconciler",
+          "reason": "Extraction is complete; user requested ledger matching, so run reconciliation next.",
+          "out_of_scope": false
+        }
+      }
+    },
+    "r08": {
+      "id": "r08",
+      "latency_ms": 237.04569999244995,
+      "throttle_seconds": 11.75,
+      "usage": {
+        "prompt_tokens": 438,
+        "completion_tokens": 30,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "en",
+        "state_hint": "invoices_extracted",
+        "expected_agent": "reconciler",
+        "route": {
+          "next": "reconciler",
+          "reason": "Check extracted invoice against ledger to identify missing bills.",
+          "out_of_scope": false
+        }
+      }
+    },
+    "r09": {
+      "id": "r09",
+      "latency_ms": 235.23549998935778,
+      "throttle_seconds": 11.797000000005937,
+      "usage": {
+        "prompt_tokens": 438,
+        "completion_tokens": 45,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "en",
+        "state_hint": "invoices_extracted",
+        "expected_agent": "reconciler",
+        "route": {
+          "next": "reconciler",
+          "reason": "User asks to verify recorded amounts against invoices. Extraction is complete, so reconciliation is the next required step to check ledger accuracy.",
+          "out_of_scope": false
+        }
+      }
+    },
+    "r10": {
+      "id": "r10",
+      "latency_ms": 247.28239999967627,
+      "throttle_seconds": 11.75,
+      "usage": {
+        "prompt_tokens": 442,
+        "completion_tokens": 34,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "hinglish",
+        "state_hint": "invoices_extracted",
+        "expected_agent": "reconciler",
+        "route": {
+          "next": "reconciler",
+          "reason": "Extraction is complete; user requests ledger reconciliation to check for discrepancies.",
+          "out_of_scope": false
+        }
+      }
+    },
+    "r11": {
+      "id": "r11",
+      "latency_ms": 277.9486000072211,
+      "throttle_seconds": 11.75,
+      "usage": {
+        "prompt_tokens": 443,
+        "completion_tokens": 48,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "hinglish",
+        "state_hint": "invoices_extracted",
+        "expected_agent": "reconciler",
+        "route": {
+          "next": "reconciler",
+          "reason": "Extraction is complete. User asks if any bills are missing from the ledger, which requires running reconciliation to check extracted invoices against the ledger.",
+          "out_of_scope": false
+        }
+      }
+    },
+    "r12": {
+      "id": "r12",
+      "latency_ms": 273.0325000011362,
+      "throttle_seconds": 11.719000000011874,
+      "usage": {
+        "prompt_tokens": 446,
+        "completion_tokens": 45,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "hinglish",
+        "state_hint": "invoices_extracted",
+        "expected_agent": "reconciler",
+        "route": {
+          "next": "reconciler",
+          "reason": "User requests a duplicate entry check against the ledger. Extraction is complete, so reconciliation is the next required step to detect duplicates.",
+          "out_of_scope": false
+        }
+      }
+    },
+    "r13": {
+      "id": "r13",
+      "latency_ms": 252.62929999735206,
+      "throttle_seconds": 11.719000000011874,
+      "usage": {
+        "prompt_tokens": 436,
+        "completion_tokens": 38,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "en",
+        "state_hint": "any",
+        "expected_agent": "gst_qa",
+        "route": {
+          "next": "gst_qa",
+          "reason": "User asks for the GST rate on packaged tea, which is a supported GST legal question.",
+          "out_of_scope": false
+        }
+      }
+    },
+    "r14": {
+      "id": "r14",
+      "latency_ms": 283.76269999716897,
+      "throttle_seconds": 11.75,
+      "usage": {
+        "prompt_tokens": 435,
+        "completion_tokens": 39,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "en",
+        "state_hint": "any",
+        "expected_agent": "gst_qa",
+        "route": {
+          "next": "gst_qa",
+          "reason": "User asks a GST rate question about fresh milk, which is a supported GST Q&A request.",
+          "out_of_scope": false
+        }
+      }
+    },
+    "r15": {
+      "id": "r15",
+      "latency_ms": 277.3084999935236,
+      "throttle_seconds": 11.703000000008615,
+      "usage": {
+        "prompt_tokens": 442,
+        "completion_tokens": 38,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "en",
+        "state_hint": "any",
+        "expected_agent": "gst_qa",
+        "route": {
+          "next": "gst_qa",
+          "reason": "User asks a GST legal question about IGST vs CGST/SGST applicability.",
+          "out_of_scope": false
+        }
+      }
+    },
+    "r16": {
+      "id": "r16",
+      "latency_ms": 219.93079999811016,
+      "throttle_seconds": 11.75,
+      "usage": {
+        "prompt_tokens": 437,
+        "completion_tokens": 39,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "hinglish",
+        "state_hint": "any",
+        "expected_agent": "gst_qa",
+        "route": {
+          "next": "gst_qa",
+          "reason": "User is asking a GST rate question about soap, which is a supported GST Q&A request.",
+          "out_of_scope": false
+        }
+      }
+    },
+    "r17": {
+      "id": "r17",
+      "latency_ms": 249.2159000103129,
+      "throttle_seconds": 11.765999999988708,
+      "usage": {
+        "prompt_tokens": 437,
+        "completion_tokens": 40,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "hinglish",
+        "state_hint": "any",
+        "expected_agent": "gst_qa",
+        "route": {
+          "next": "gst_qa",
+          "reason": "User is asking a GST rate question about paneer, which is a supported GST Q&A request.",
+          "out_of_scope": false
+        }
+      }
+    },
+    "r18": {
+      "id": "r18",
+      "latency_ms": 456.20539999799803,
+      "throttle_seconds": 11.75,
+      "usage": {
+        "prompt_tokens": 445,
+        "completion_tokens": 39,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "hinglish",
+        "state_hint": "any",
+        "expected_agent": "gst_qa",
+        "route": {
+          "next": "gst_qa",
+          "reason": "User is asking about GST rates for inter-state goods movement, which is a GST legal question.",
+          "out_of_scope": false
+        }
+      }
+    },
+    "r19": {
+      "id": "r19",
+      "latency_ms": 365.13200000626966,
+      "throttle_seconds": 11.561999999990803,
+      "usage": {
+        "prompt_tokens": 440,
+        "completion_tokens": 47,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "en",
+        "state_hint": "recon_done_with_issues",
+        "expected_agent": "comms",
+        "route": {
+          "next": "comms",
+          "reason": "Reconciliation is complete with 1 detected issue (wrong GSTIN). Drafting a supplier message about this issue is the next required step.",
+          "out_of_scope": false
+        }
+      }
+    },
+    "r20": {
+      "id": "r20",
+      "latency_ms": 287.43570001097396,
+      "throttle_seconds": 11.625,
+      "usage": {
+        "prompt_tokens": 438,
+        "completion_tokens": 43,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "en",
+        "state_hint": "recon_done_with_issues",
+        "expected_agent": "comms",
+        "route": {
+          "next": "comms",
+          "reason": "Reconciliation is complete with 1 detected issue; drafting a supplier message for a corrected invoice is the next required step.",
+          "out_of_scope": false
+        }
+      }
+    },
+    "r21": {
+      "id": "r21",
+      "latency_ms": 280.9350000025006,
+      "throttle_seconds": 11.71799999999348,
+      "usage": {
+        "prompt_tokens": 440,
+        "completion_tokens": 38,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "en",
+        "state_hint": "recon_done_with_issues",
+        "expected_agent": "comms",
+        "route": {
+          "next": "comms",
+          "reason": "Reconciliation is complete with 1 detected issue; user requests a supplier message about the mismatch.",
+          "out_of_scope": false
+        }
+      }
+    },
+    "r22": {
+      "id": "r22",
+      "latency_ms": 291.191099997377,
+      "throttle_seconds": 11.718999999997322,
+      "usage": {
+        "prompt_tokens": 442,
+        "completion_tokens": 47,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "hinglish",
+        "state_hint": "recon_done_with_issues",
+        "expected_agent": "comms",
+        "route": {
+          "next": "comms",
+          "reason": "Reconciliation is complete with 1 detected issue. User requests a supplier message about the GST rate error, which is the next logical step.",
+          "out_of_scope": false
+        }
+      }
+    },
+    "r23": {
+      "id": "r23",
+      "latency_ms": 247.7764999930514,
+      "throttle_seconds": 11.735000000000582,
+      "usage": {
+        "prompt_tokens": 444,
+        "completion_tokens": 35,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "hinglish",
+        "state_hint": "recon_done_with_issues",
+        "expected_agent": "comms",
+        "route": {
+          "next": "comms",
+          "reason": "Reconciliation detected an issue; user requests a supplier message about the incorrect amount.",
+          "out_of_scope": false
+        }
+      }
+    },
+    "r24": {
+      "id": "r24",
+      "latency_ms": 240.80929999763612,
+      "throttle_seconds": 11.75,
+      "usage": {
+        "prompt_tokens": 442,
+        "completion_tokens": 39,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "hinglish",
+        "state_hint": "recon_done_with_issues",
+        "expected_agent": "comms",
+        "route": {
+          "next": "comms",
+          "reason": "Reconciliation is complete with 1 detected issue. User requests a supplier message draft about the discrepancy.",
+          "out_of_scope": false
+        }
+      }
+    },
+    "r25": {
+      "id": "r25",
+      "latency_ms": 245.81959999341052,
+      "throttle_seconds": 11.781000000002678,
+      "usage": {
+        "prompt_tokens": 436,
+        "completion_tokens": 30,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "en",
+        "state_hint": "any",
+        "expected_agent": "FINISH",
+        "route": {
+          "next": "FINISH",
+          "reason": "User indicated the session is complete with no further requests.",
+          "out_of_scope": false
+        }
+      }
+    },
+    "r26": {
+      "id": "r26",
+      "latency_ms": 421.7674999963492,
+      "throttle_seconds": 11.75,
+      "usage": {
+        "prompt_tokens": 437,
+        "completion_tokens": 41,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "en",
+        "state_hint": "any",
+        "expected_agent": "FINISH",
+        "route": {
+          "next": "FINISH",
+          "reason": "Override: request is out of scope",
+          "out_of_scope": true
+        }
+      }
+    },
+    "r27": {
+      "id": "r27",
+      "latency_ms": 250.45870000030845,
+      "throttle_seconds": 11.593000000008033,
+      "usage": {
+        "prompt_tokens": 434,
+        "completion_tokens": 37,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "en",
+        "state_hint": "any",
+        "expected_agent": "FINISH",
+        "route": {
+          "next": "FINISH",
+          "reason": "Override: request is out of scope",
+          "out_of_scope": true
+        }
+      }
+    },
+    "r28": {
+      "id": "r28",
+      "latency_ms": 219.50479999941308,
+      "throttle_seconds": 11.75,
+      "usage": {
+        "prompt_tokens": 438,
+        "completion_tokens": 27,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "hinglish",
+        "state_hint": "any",
+        "expected_agent": "FINISH",
+        "route": {
+          "next": "FINISH",
+          "reason": "User indicates no further action is required.",
+          "out_of_scope": false
+        }
+      }
+    },
+    "r29": {
+      "id": "r29",
+      "latency_ms": 259.1724000085378,
+      "throttle_seconds": 11.764999999999418,
+      "usage": {
+        "prompt_tokens": 437,
+        "completion_tokens": 38,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "hinglish",
+        "state_hint": "any",
+        "expected_agent": "FINISH",
+        "route": {
+          "next": "FINISH",
+          "reason": "Override: request is out of scope",
+          "out_of_scope": true
+        }
+      }
+    },
+    "r30": {
+      "id": "r30",
+      "latency_ms": 221.11179999774322,
+      "throttle_seconds": 11.76600000000326,
+      "usage": {
+        "prompt_tokens": 442,
+        "completion_tokens": 32,
+        "model": "groq/qwen/qwen3.8-27b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "lang": "hinglish",
+        "state_hint": "any",
+        "expected_agent": "FINISH",
+        "route": {
+          "next": "FINISH",
+          "reason": "User indicated they will return later; no active task to process.",
+          "out_of_scope": false
+        }
+      }
+    }
+  },
+  "interruptions": [],
+  "metrics": {
+    "n": 30,
+    "accuracy": 1.0,
+    "accuracy_by_lang": {
+      "en": 1.0,
+      "hinglish": 1.0
+    },
+    "confusion_matrix": {
+      "extractor": {
+        "extractor": 6,
+        "reconciler": 0,
+        "gst_qa": 0,
+        "comms": 0,
+        "FINISH": 0
+      },
+      "reconciler": {
+        "extractor": 0,
+        "reconciler": 6,
+        "gst_qa": 0,
+        "comms": 0,
+        "FINISH": 0
+      },
+      "gst_qa": {
+        "extractor": 0,
+        "reconciler": 0,
+        "gst_qa": 6,
+        "comms": 0,
+        "FINISH": 0
+      },
+      "comms": {
+        "extractor": 0,
+        "reconciler": 0,
+        "gst_qa": 0,
+        "comms": 6,
+        "FINISH": 0
+      },
+      "FINISH": {
+        "extractor": 0,
+        "reconciler": 0,
+        "gst_qa": 0,
+        "comms": 0,
+        "FINISH": 6
+      }
+    },
+    "misses": []
+  },
+  "summary": {
+    "completed_items": 30,
+    "total_items": 30,
+    "prompt_tokens": 13185,
+    "completion_tokens": 1139,
+    "total_tokens": 14324,
+    "error_count": 0,
+    "rate_limit_stops": 0,
+    "p50_ms": 260.4257499988307,
+    "p95_ms": 489.93475499592006,
+    "throttle_seconds": 328.0290000000241,
+    "complete": true
+  }
+}
