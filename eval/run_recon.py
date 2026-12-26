@@ -23,6 +23,7 @@ from common import (
     add_cli_arguments,
     build_fingerprint,
     latency_ms,
+    paced_evaluation,
 )
 from pydantic import BaseModel, ValidationError
 from run_extraction import ExtractionMetrics, TruthInvoice
@@ -199,6 +200,7 @@ def _cached_result(item: ItemResult, model: str) -> ExtractionResult:
     )
 
 
+@paced_evaluation
 async def run(
     name: str,
     limit: int | None = None,

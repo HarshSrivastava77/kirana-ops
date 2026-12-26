@@ -24,6 +24,7 @@ from common import (
     add_cli_arguments,
     build_fingerprint,
     latency_ms,
+    paced_evaluation,
 )
 from pydantic import (
     BaseModel,
@@ -376,6 +377,7 @@ def _fingerprint(settings: Settings, paths: list[Path]) -> RunFingerprint:
     return RunFingerprint(digest=digest, **metadata)
 
 
+@paced_evaluation
 async def run(
     name: str,
     limit: int | None = None,

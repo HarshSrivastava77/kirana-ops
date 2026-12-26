@@ -227,8 +227,17 @@ async def test_extractor_stops_at_validation_retry_bound(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("target", ["chat", "extractor"])
-async def test_rate_limit_propagates_without_retry(client: MagicMock, target: str) -> None:
-    client.chat.completions.create.side_effect = status_error(429)
+@pytest.mark.parametrize(
+    "limit_message", ["Requests per minute exceeded", "Tokens per day exceeded"]
+)
+async def test_rate_limit_propagates_without_retry(
+    client: MagicMock,
+    target: str,
+    limit_message: str,
+) -> None:
+    error = status_error(429)
+    error.body = {"error": {"code": "rate_limit_exceeded", "message": limit_message}}
+    client.chat.completions.create.side_effect = error
     with pytest.raises(llm.LLMRateLimitError):
         if target == "chat":
             await llm.chat([], MODEL, budget=request_budget())

@@ -2,17 +2,39 @@ import argparse
 import hashlib
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
+from functools import wraps
+from inspect import signature
 from math import ceil, floor, isfinite
 from pathlib import Path
+from typing import ParamSpec, TypeVar
 
 from pydantic import BaseModel, Field, JsonValue
 
-from kirana.config import Settings
+from kirana.budget import model_call_pacing
+from kirana.config import Settings, get_settings
 from kirana.llm import Usage
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS_DIR = ROOT / "eval" / "results"
+P = ParamSpec("P")
+T = TypeVar("T")
+
+
+def paced_evaluation(function: Callable[P, Awaitable[T]]) -> Callable[P, Awaitable[T]]:
+    parameters = signature(function)
+
+    @wraps(function)
+    async def wrapped(*args: P.args, **kwargs: P.kwargs) -> T:
+        bound = parameters.bind(*args, **kwargs)
+        bound.apply_defaults()
+        settings = bound.arguments.get("settings") or get_settings()
+        bound.arguments["settings"] = settings
+        interval = max(settings.eval_min_interval_seconds, settings.llm_min_interval_seconds)
+        with model_call_pacing(interval):
+            return await function(*bound.args, **bound.kwargs)
+
+    return wrapped
 
 
 class RunFingerprint(BaseModel):
@@ -48,6 +70,7 @@ def build_fingerprint(
         "llm_timeout_seconds",
         "llm_max_attempts",
         "llm_min_interval_seconds",
+        "eval_min_interval_seconds",
         "llm_prices_inr_per_million",
         "graph_token_budget",
         "request_timeout_seconds",
@@ -208,4 +231,11 @@ def _nonnegative_float(value: str) -> float:
 def add_cli_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--name", required=True)
     parser.add_argument("--limit", type=_positive_int)
-    parser.add_argument("--pace", type=_nonnegative_float, default=0.0, metavar="SECONDS")
+    parser.add_argument(
+        "--pace",
+        type=_nonnegative_float,
+        default=0.0,
+        metavar="SECONDS",
+        help="Extra seconds between items; model-call spacing uses "
+        "EVAL_MIN_INTERVAL_SECONDS (12 by default)",
+    )

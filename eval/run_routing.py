@@ -22,6 +22,7 @@ from common import (
     add_cli_arguments,
     build_fingerprint,
     latency_ms,
+    paced_evaluation,
 )
 from langchain_core.messages import HumanMessage
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -246,6 +247,7 @@ def _usage(budget: RequestBudget, model: str) -> Usage:
     )
 
 
+@paced_evaluation
 async def run(
     name: str,
     limit: int | None = None,

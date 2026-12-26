@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from math import isfinite
 from time import monotonic
 from typing import TYPE_CHECKING
@@ -15,6 +18,26 @@ class BudgetExceeded(RuntimeError):
 
 class DeadlineExceeded(RuntimeError):
     pass
+
+
+class _CallPacer:
+    def __init__(self, interval: float) -> None:
+        self.interval = interval
+        self.last_started: float | None = None
+
+
+_evaluation_pacer: ContextVar[_CallPacer | None] = ContextVar("evaluation_pacer", default=None)
+
+
+@contextmanager
+def model_call_pacing(interval: float) -> Iterator[None]:
+    if not isfinite(interval) or interval < 0:
+        raise ValueError("Model-call interval must be finite and nonnegative")
+    token = _evaluation_pacer.set(_CallPacer(interval))
+    try:
+        yield
+    finally:
+        _evaluation_pacer.reset(token)
 
 
 class RequestBudget:
@@ -38,25 +61,34 @@ class RequestBudget:
         return max(0.0, self._deadline - monotonic())
 
     async def reserve(self) -> None:
-        if self.tokens_used >= self.token_budget:
-            raise BudgetExceeded("Request token budget exhausted")
-        now = monotonic()
-        delay = (
-            max(0.0, self.min_interval_s - (now - self._last_reserved))
-            if self._last_reserved is not None
-            else 0.0
-        )
-        if now + delay >= self._deadline:
-            raise DeadlineExceeded("Request deadline exceeded")
-        if delay:
+        pacer = _evaluation_pacer.get()
+        while True:
+            if self.tokens_used >= self.token_budget:
+                raise BudgetExceeded("Request token budget exhausted")
+            now = monotonic()
+            earliest = max(
+                now,
+                self._last_reserved + self.min_interval_s
+                if self._last_reserved is not None
+                else now,
+                pacer.last_started + pacer.interval
+                if pacer is not None and pacer.last_started is not None
+                else now,
+            )
+            if earliest >= self._deadline:
+                raise DeadlineExceeded("Request deadline exceeded")
+            delay = earliest - now
+            if not delay:
+                # No await between checking and reserving: concurrent tasks recheck after sleeping.
+                self._last_reserved = now
+                if pacer is not None:
+                    pacer.last_started = now
+                return
             started = monotonic()
             try:
                 await asyncio.sleep(delay)
             finally:
                 self.throttle_seconds += monotonic() - started
-        if self.remaining_seconds <= 0:
-            raise DeadlineExceeded("Request deadline exceeded")
-        self._last_reserved = monotonic()
 
     def charge(self, usage: Usage) -> None:
         self.usages.append(usage)

@@ -18,6 +18,7 @@ from common import (
     add_cli_arguments,
     build_fingerprint,
     latency_ms,
+    paced_evaluation,
 )
 from pydantic import BaseModel, JsonValue
 
@@ -118,6 +119,7 @@ def _partial_usage(budget: RequestBudget, model: str) -> Usage:
     )
 
 
+@paced_evaluation
 async def run(
     name: str,
     limit: int | None = None,

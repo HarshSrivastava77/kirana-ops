@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = Field(default=30, gt=0)
     llm_max_attempts: int = Field(default=2, ge=1)
     llm_min_interval_seconds: float = Field(default=0, ge=0)
+    eval_min_interval_seconds: float = Field(default=12, ge=0, allow_inf_nan=False)
     llm_prices_inr_per_million: dict[str, ModelPrice] = Field(default_factory=dict)
     graph_token_budget: int = Field(default=40000, gt=0)
     database_url: SecretStr = SecretStr("postgresql+psycopg://kirana:kirana@localhost:5432/kirana")
