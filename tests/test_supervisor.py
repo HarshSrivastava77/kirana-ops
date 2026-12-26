@@ -9,6 +9,7 @@ from pydantic import ValidationError
 
 from kirana import llm
 from kirana.agents import fallback_router, supervisor
+from kirana.agents.gst_qa import QAResult
 from kirana.budget import BudgetExceeded, DeadlineExceeded, RequestBudget
 from kirana.config import Settings
 from kirana.domain.models import InvoiceData, PendingAction, ReconIssue, ReconReport, Route
@@ -298,3 +299,144 @@ async def test_latest_human_message_controls_language(
     await supervisor.decide(state, budget())
     assert state["lang"] == "hinglish"
     assert "ledger check karo" in structured.call_args.args[0][1].content
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("use_fallback", [False, True])
+@pytest.mark.parametrize("worker", ["gst_qa", "reconciler", "extractor"])
+async def test_completed_work_finishes_for_structured_and_fallback_routes(
+    state: KiranaState,
+    invoice: InvoiceData,
+    structured: AsyncMock,
+    use_fallback: bool,
+    worker: str,
+) -> None:
+    text = {
+        "gst_qa": "What is the GST rate on soap?",
+        "reconciler": "Check these invoices against the ledger",
+        "extractor": "Read these invoices",
+    }[worker]
+    state["messages"] = [HumanMessage(content=text)]
+    state["invoices"] = [invoice]
+    state["recon_report"] = ReconReport(issues=[], checked_count=1, matched_count=1)
+    state["qa_result"] = QAResult(answer="5% GST", sources=[], used="local_rates")
+    state["route_history"] = [Route(next=worker, reason="Requested work")]
+    set_route(structured, worker)
+    if use_fallback:
+        structured.side_effect = llm.LLMResponseError("private provider detail")
+    assert (await supervisor.decide(state, budget())).next == "FINISH"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("worker", ["gst_qa", "reconciler"])
+async def test_fresh_turn_can_explicitly_repeat_work(
+    state: KiranaState, invoice: InvoiceData, structured: AsyncMock, worker: str
+) -> None:
+    state["invoices"] = [invoice]
+    state["recon_report"] = ReconReport(issues=[], checked_count=1, matched_count=1)
+    state["qa_result"] = QAResult(answer="Old answer", sources=[], used="local_rates")
+    state["route_history"] = []
+    set_route(structured, worker)
+    assert (await supervisor.decide(state, budget())).next == worker
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("use_fallback", [False, True])
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("Reconcile and message the supplier if anything is wrong", "comms"),
+        ("reconcile karo aur koi galti ho toh supplier ko batao", "comms"),
+        ("Check the ledger. Don't message anyone.", "FINISH"),
+        ("Check the ledger. Do not send a supplier message.", "FINISH"),
+        ("ledger check karo, supplier ko message mat bhejo", "FINISH"),
+        ("ledger check karo, supplier ko mat batao", "FINISH"),
+        ("Please reconcile these GST invoices against the ledger", "FINISH"),
+        ("Check the ledger and tell me the GST rate on soap", "gst_qa"),
+    ],
+)
+async def test_recon_completion_preserves_only_remaining_requested_work(
+    state: KiranaState,
+    invoice: InvoiceData,
+    structured: AsyncMock,
+    use_fallback: bool,
+    text: str,
+    expected: str,
+) -> None:
+    state["messages"] = [HumanMessage(content=text)]
+    state["invoices"] = [invoice]
+    state["recon_report"] = ReconReport(
+        issues=[
+            ReconIssue(
+                type="amount_mismatch",
+                invoice_no=invoice.invoice_no,
+                supplier_gstin=invoice.supplier_gstin,
+                details="Mismatch",
+                expected="100",
+                found="110",
+            )
+        ],
+        checked_count=1,
+        matched_count=0,
+    )
+    state["route_history"] = [Route(next="reconciler", reason="Check ledger")]
+    set_route(structured, "reconciler")
+    if use_fallback:
+        structured.side_effect = llm.LLMResponseError("private provider detail")
+    assert (await supervisor.decide(state, budget())).next == expected
+
+
+def test_completed_qa_preserves_requested_reconciliation(
+    state: KiranaState, invoice: InvoiceData
+) -> None:
+    state["messages"] = [HumanMessage(content="GST rate on soap and check the ledger")]
+    state["invoices"] = [invoice]
+    state["qa_result"] = QAResult(answer="5%", sources=[], used="local_rates")
+    state["route_history"] = [Route(next="gst_qa", reason="GST question")]
+    result = supervisor.enforce_rules(Route(next="gst_qa", reason="Repeat"), state)
+    assert result.next == "reconciler"
+
+
+@pytest.mark.parametrize("outcome", ["queued", "rejected"])
+def test_completed_message_is_not_drafted_again(state: KiranaState, outcome: str) -> None:
+    state["messages"] = [HumanMessage(content="reconcile and message the supplier")]
+    state["recon_report"] = ReconReport(issues=[], checked_count=1, matched_count=1)
+    state["action_result"] = outcome
+    state["route_history"] = [
+        Route(next="reconciler", reason="Check ledger"),
+        Route(next="comms", reason="Draft message"),
+    ]
+    result = supervisor.enforce_rules(Route(next="comms", reason="Repeat"), state)
+    assert result.next == "FINISH"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure", ["response", "validation", "api"])
+async def test_fallback_logs_safe_failure_cause(
+    state: KiranaState,
+    structured: AsyncMock,
+    caplog: pytest.LogCaptureFixture,
+    failure: str,
+) -> None:
+    from openai import APIError
+
+    from kirana.logging_setup import JsonFormatter
+
+    secret = "private prompt and provider detail"
+    error = {
+        "response": llm.LLMResponseError(secret),
+        "validation": invalid_route(),
+        "api": APIError(secret, request=MagicMock(), body=None),
+    }[failure]
+    structured.side_effect = error
+    await supervisor.decide(state, budget())
+    records = [r for r in caplog.records if r.name == supervisor.__name__]
+    assert len(records) == 1
+    record = records[0]
+    payload = JsonFormatter().format(record)
+    assert record.error_type == type(error).__name__
+    assert "fallback" in record.getMessage().lower()
+    assert failure in record.getMessage().lower()
+    assert record.exc_info is not None
+    assert secret not in caplog.text and secret not in payload
+    assert "private_invoice.pdf" not in payload

@@ -29,11 +29,35 @@ from kirana.db.schema import Base, Outbox, Thread
 from kirana.domain.models import InvoiceData, PendingAction, ReconIssue, ReconReport, Route
 from kirana.graph import service as service_module
 from kirana.graph.actions import ActionNotApproved, execute_action
+from kirana.graph.build import _final_text
 from kirana.graph.service import KiranaService, ThreadNotFound, ThreadNotInterrupted
 from kirana.graph.state import KiranaState
 from kirana.llm import Usage
 
 REAL_DECIDE = supervisor.decide
+
+
+@pytest.mark.parametrize("reason", ["budget", "step_limit"])
+@pytest.mark.parametrize("lang", ["en", "hinglish"])
+@pytest.mark.parametrize("result_kind", ["qa", "recon", "both", "report_only"])
+def test_limits_preserve_available_results(reason: str, lang: str, result_kind: str) -> None:
+    state = KiranaState(finished_reason=reason, lang=lang)
+    if result_kind in {"qa", "both"}:
+        state["qa_result"] = QAResult(
+            answer="Soap: 5% GST", sources=["local table"], used="local_rates"
+        )
+    if result_kind in {"recon", "both", "report_only"}:
+        state["recon_report"] = ReconReport(issues=[], checked_count=2, matched_count=2)
+        if result_kind != "report_only":
+            state["recon_explanation"] = "Both invoices match the ledger."
+    text = _final_text(state)
+    if result_kind in {"qa", "both"}:
+        assert "Soap: 5% GST" in text and "local table" in text
+    if result_kind in {"recon", "both"}:
+        assert "Both invoices match the ledger." in text
+    if result_kind == "report_only":
+        assert "2" in text
+    assert ("budget" if reason == "budget" and lang == "en" else "limit") in text.lower()
 
 
 @pytest.fixture
@@ -347,20 +371,43 @@ async def test_invalid_edit_interrupts_again_then_accepts_approval(
 
 
 @pytest.mark.asyncio
-async def test_step_guard_stops_repeated_routing(
-    engine: Engine, agents: dict[str, AsyncMock]
-) -> None:
+async def test_step_guard_stops_work_at_bound(engine: Engine, agents: dict[str, AsyncMock]) -> None:
     agents["decide"].side_effect = None
     agents["decide"].return_value = Route(next="gst_qa", reason="Repeat")
-    service = make_service(engine, max_steps=4)
+    service = make_service(engine, max_steps=2)
     thread = await service.start_thread()
     result = await service.send(thread, "GST rate please")
     state = await service.get_state(thread)
-    assert state.finished_reason == "step_limit" and state.step_count == 5
+    assert state.finished_reason == "step_limit" and state.step_count == 3
     assert result.final_text and not result.interrupted
-    assert agents["answer"].await_count == 2
+    assert agents["answer"].await_count == 1
     assert outbox_count(engine) == 0
     await service.aclose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("worker", ["gst_qa", "reconciler"])
+async def test_repeated_worker_finishes_and_fresh_turn_rechecks(
+    engine: Engine, agents: dict[str, AsyncMock], worker: str
+) -> None:
+    agents["decide"].side_effect = None
+    agents["decide"].return_value = Route(next=worker, reason="Repeat")
+    service = make_service(engine)
+    thread = await service.start_thread()
+    if worker == "reconciler":
+        await service.add_files(thread, ["invoice.pdf"])
+    text = "GST rate on soap" if worker == "gst_qa" else "Check the ledger again"
+    try:
+        for calls in (1, 2):
+            result = await service.send(thread, text)
+            state = await service.get_state(thread)
+            assert result.finished_reason == "completed" and not result.interrupted
+            assert state.route_history[-1].next == "FINISH"
+            assert state.step_count <= 6
+            assert agents["answer" if worker == "gst_qa" else "reconcile"].await_count == calls
+        assert agents["extract"].await_count == (1 if worker == "reconciler" else 0)
+    finally:
+        await service.aclose()
 
 
 @pytest.mark.asyncio

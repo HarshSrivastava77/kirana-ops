@@ -231,6 +231,11 @@ async def test_approval_edit_reject_and_scope_checks(
     assert outcome.metrics.avg_steps == 11 / 4
     assert outcome.metrics.avg_tokens == 70 / 4
     assert b"\r" not in outcome.result_path.read_bytes()
+    saved = json.loads(outcome.result_path.read_text())
+    for item in saved["items"].values():
+        observation = item["data"]["observation"]
+        assert observation["answer"].strip() == "The Rate is 5."
+        assert [r["next"] for r in observation["route_sequence"]] == ["FINISH"]
 
 
 @pytest.mark.asyncio
@@ -473,3 +478,45 @@ async def test_missing_dataset_does_not_create_or_reset_a_database(
             settings=settings,
         )
     create.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_saved_trace_spans_approval_resumes_and_multiple_turns(
+    tmp_path: Path, engine: Engine, settings: Settings, dataset: Path
+) -> None:
+    row = runner.load_scenarios(dataset)[0].model_dump(mode="json")
+    row["messages"] *= 2
+    row["expected"]["outbox_count"] = 2
+    await asyncio.to_thread(dataset.write_text, json.dumps(row) + "\n", encoding="utf-8")
+
+    class TracingService(FakeService):
+        async def send(self, thread_id: str, text: str) -> RunResult:
+            result = await super().send(thread_id, text)
+            self.state.route_history = [
+                Route(next=worker, reason="Requested task")
+                for worker in ("extractor", "reconciler", "comms")
+            ]
+            return result
+
+        async def resume(self, thread_id: str, decision: ApprovalDecision) -> RunResult:
+            result = await super().resume(thread_id, decision)
+            self.state.route_history.append(Route(next="FINISH", reason="Action handled"))
+            return result
+
+    outcome = await runner.run(
+        "unit_trace",
+        dataset_path=dataset,
+        results_dir=tmp_path / "results",
+        settings=settings,
+        engine=engine,
+        service=TracingService(engine, runner.load_scenarios(dataset)),
+    )
+    saved = json.loads(outcome.result_path.read_text())
+    observed = saved["items"][row["id"]]["data"]["observation"]
+    assert [route["next"] for route in observed["route_sequence"]] == [
+        "extractor",
+        "reconciler",
+        "comms",
+        "FINISH",
+    ] * 2
+    assert observed["answer"].splitlines() == ["", "The Rate is 5.", "The Rate is 5."]

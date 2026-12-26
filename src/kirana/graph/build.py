@@ -66,18 +66,44 @@ class GraphDeps:
 def _final_text(state: KiranaState) -> str:
     hinglish = state.get("lang", "en") == "hinglish"
     reason = state.get("finished_reason")
-    if reason == "budget":
-        return (
-            "Request ka budget ya time limit aa gaya. Chhota request try kijiye."
-            if hinglish
-            else "Request budget or deadline reached. Please try a smaller request."
-        )
-    if reason == "step_limit":
-        return (
-            "Step limit aa gaya. Chhota request bhejiye."
-            if hinglish
-            else "Step limit reached. Please send a narrower request."
-        )
+    if reason in {"budget", "step_limit"}:
+        results: list[str] = []
+        qa = state.get("qa_result")
+        if qa is not None:
+            sources = "\nSources: " + "; ".join(qa.sources) if qa.sources else ""
+            results.append(qa.answer + sources)
+        report = state.get("recon_report")
+        if report is not None:
+            explanation = state.get("recon_explanation")
+            if explanation:
+                results.append(explanation)
+            else:
+                results.append(
+                    f"Ledger check: {report.checked_count} checked, "
+                    f"{report.matched_count} matched, "
+                    f"{len(report.issues)} issues."
+                    if not hinglish
+                    else f"Ledger check: {report.checked_count} check hue, "
+                    f"{report.matched_count} match hue, {len(report.issues)} gadbad."
+                )
+                results.extend(f"{issue.invoice_no}: {issue.details}" for issue in report.issues)
+        if reason == "budget":
+            note = (
+                "Request ka budget ya time limit aa gaya."
+                if hinglish
+                else "Request budget or deadline reached."
+            )
+        else:
+            note = "Step limit aa gaya." if hinglish else "Step limit reached."
+        if results:
+            note += (
+                " Baaki kaam adhura ho sakta hai."
+                if hinglish
+                else " Remaining work may be incomplete."
+            )
+        else:
+            note += " Chhota request try kijiye." if hinglish else " Please try a smaller request."
+        return "\n\n".join([*results, note])
     if reason == "out_of_scope":
         return (
             "Main invoices, ledger checks, GST rates aur supplier messages "

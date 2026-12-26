@@ -23,6 +23,15 @@ For a multi-step request, choose the earliest incomplete prerequisite first.
 Never repeat completed work without a new request. Reconcile before drafting a
 message about ledger issues. Files must be extracted before reconciliation or
 comms. Comms requires detected issues. GST Q&A is allowed at any stage.
+Completion is per turn: completed_this_turn lists finished specialists for this
+request. Results retained from earlier turns do not prevent an explicit recheck.
+Examples:
+- GST question only, gst_qa completed this turn (qa_done=true): FINISH.
+- Check-only ledger request, reconciler completed this turn (recon_done=true): FINISH.
+- Ledger check and supplier message requested, reconciler completed this turn,
+  issues>0 and no draft or action yet: comms.
+For combined requests, continue only the remaining requested work. Do not draft
+a message for check-only requests or repeat a draft after approval or rejection.
 Requests outside invoices, ledger checks, GST questions and supplier messages
 must return FINISH with out_of_scope=true. Supported requests must set
 out_of_scope=false. Never approve, execute or claim to send anything.

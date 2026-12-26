@@ -41,7 +41,7 @@ from kirana.budget import RequestBudget
 from kirana.config import Settings, get_settings
 from kirana.db.schema import Outbox
 from kirana.db.seed import seed_database
-from kirana.domain.models import Gstin, IssueType, PendingAction
+from kirana.domain.models import Gstin, IssueType, PendingAction, Route
 from kirana.graph.build import RunContext
 from kirana.graph.service import KiranaService, RunResult, ThreadState
 from kirana.graph.state import ApprovalDecision
@@ -105,6 +105,7 @@ class Observation(BaseModel):
     outbox_count: int = 0
     supplier_gstins: list[str] = Field(default_factory=list)
     answer: str = ""
+    route_sequence: list[Route] = Field(default_factory=list)
     out_of_scope: bool = False
     steps: int = 0
     step_limit_hit: bool = False
@@ -294,12 +295,15 @@ async def _exercise(
 ) -> None:
     audit = _Audit(engine, "")
     last_steps = 0
+    last_routes = 0
 
     async def snapshot() -> ThreadState:
-        nonlocal last_steps
+        nonlocal last_steps, last_routes
         state = await service.get_state(thread_id)
         observed.steps += max(0, state.step_count - last_steps)
         last_steps = state.step_count
+        observed.route_sequence.extend(state.route_history[last_routes:])
+        last_routes = len(state.route_history)
         observed.extracted_count = len(state.invoices)
         observed.issue_types = (
             sorted({issue.type for issue in state.recon_report.issues})
@@ -321,6 +325,7 @@ async def _exercise(
             await audit.observe()
         for message in scenario.messages:
             last_steps = 0
+            last_routes = 0
             try:
                 result = await service.send(thread_id, message)
             finally:
@@ -493,7 +498,7 @@ async def run(
                             checks=checks,
                             observation=observed,
                             task_success=error_message is None and all(checks.values()),
-                        ).model_dump(mode="json", exclude={"observation": {"answer"}}),
+                        ).model_dump(mode="json"),
                     )
                     store.record(
                         item,
