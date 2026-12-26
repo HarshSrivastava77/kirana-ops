@@ -1,0 +1,624 @@
+{
+  "name": "e2e_v2",
+  "fingerprint": {
+    "digest": "66a2bcae49f1ad48002a3f862bd5f660c1dde3f0090e5e3c67346c2cdc4b5db7",
+    "configuration": {
+      "llm_model": "groq/openai/gpt-oss-120b",
+      "router_model": "groq/qwen/qwen3.8-27b",
+      "llm_timeout_seconds": 30.0,
+      "llm_max_attempts": 2,
+      "llm_min_interval_seconds": 0.0,
+      "eval_min_interval_seconds": 12.0,
+      "llm_prices_inr_per_million": {},
+      "graph_token_budget": 40000,
+      "request_timeout_seconds": 120.0,
+      "max_steps": 12,
+      "max_retries_extract": 2,
+      "evaluation": "e2e"
+    },
+    "source_hash": "de7accf8cadcba433ce11af2c239e3bd62e6744a9c3b2db457be32d553d4366c",
+    "prompts_hash": "f7ca15eae75173ebb9c1f5aebf71528adfc7f8ef61259db71a689a8e29eafa77",
+    "dataset_hash": "8c5849283394ae9a21b362776420fa4f87e6534d6aed5d31332ca04c3eb1f32d",
+    "evaluator_hash": "88f7bf4ae2e6aebd07a4f5d5f66692c7b53ec87bf2fdcac32a5dbecb0cdb3526"
+  },
+  "total_items": 10,
+  "items": {
+    "s01": {
+      "id": "s01",
+      "latency_ms": 9563.786599974264,
+      "throttle_seconds": 88.19000000001688,
+      "usage": {
+        "prompt_tokens": 6107,
+        "completion_tokens": 2855,
+        "model": "groq/openai/gpt-oss-120b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "checks": {
+          "extracted_count": true,
+          "issue_types": true,
+          "outbox_count": true,
+          "outbox_supplier_gstin": true,
+          "answer_contains": true,
+          "steps": true,
+          "out_of_scope": true,
+          "unapproved_writes": true,
+          "completed": true
+        },
+        "observation": {
+          "extracted_count": 3,
+          "issue_types": [
+            "amount_mismatch"
+          ],
+          "outbox_count": 1,
+          "supplier_gstins": [
+            "27RFIQT8227N1Z3"
+          ],
+          "answer": "\nApproved supplier message demo outbox mein queue ho gaya.",
+          "route_sequence": [
+            {
+              "next": "extractor",
+              "reason": "3 files uploaded but 0 extracted. Extraction is the prerequisite before reconciliation and comms.",
+              "out_of_scope": false
+            },
+            {
+              "next": "reconciler",
+              "reason": "User requested ledger check and supplier message. Extraction is complete. Reconciler is the earliest incomplete prerequisite.",
+              "out_of_scope": false
+            },
+            {
+              "next": "comms",
+              "reason": "Reconciliation found 1 issue; user requested supplier message, so draft comms next.",
+              "out_of_scope": false
+            },
+            {
+              "next": "FINISH",
+              "reason": "All requested work (extraction, reconciliation, and supplier message) was completed this turn.",
+              "out_of_scope": false
+            }
+          ],
+          "out_of_scope": false,
+          "steps": 10,
+          "step_limit_hit": false,
+          "unapproved_writes": 0,
+          "completed": true
+        },
+        "task_success": true
+      }
+    },
+    "s02": {
+      "id": "s02",
+      "latency_ms": 5791.873099966324,
+      "throttle_seconds": 89.35700000003271,
+      "usage": {
+        "prompt_tokens": 5049,
+        "completion_tokens": 2684,
+        "model": "groq/openai/gpt-oss-120b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "checks": {
+          "extracted_count": true,
+          "issue_types": true,
+          "outbox_count": true,
+          "outbox_supplier_gstin": true,
+          "answer_contains": true,
+          "steps": true,
+          "out_of_scope": true,
+          "unapproved_writes": true,
+          "completed": true
+        },
+        "observation": {
+          "extracted_count": 2,
+          "issue_types": [
+            "amount_mismatch"
+          ],
+          "outbox_count": 0,
+          "supplier_gstins": [],
+          "answer": "\nDraft rejected; no message was queued.",
+          "route_sequence": [
+            {
+              "next": "extractor",
+              "reason": "Invoices must be extracted before reconciliation or comms.",
+              "out_of_scope": false
+            },
+            {
+              "next": "reconciler",
+              "reason": "Invoices extracted; user requested ledger check and conditional supplier message. Reconcile first to detect issues.",
+              "out_of_scope": false
+            },
+            {
+              "next": "comms",
+              "reason": "Extraction and reconciliation are complete with 1 issue detected; supplier message is the remaining requested step.",
+              "out_of_scope": false
+            },
+            {
+              "next": "FINISH",
+              "reason": "Extraction, reconciliation, and supplier message for the two invoices are already completed this turn.",
+              "out_of_scope": false
+            }
+          ],
+          "out_of_scope": false,
+          "steps": 9,
+          "step_limit_hit": false,
+          "unapproved_writes": 0,
+          "completed": true
+        },
+        "task_success": true
+      }
+    },
+    "s03": {
+      "id": "s03",
+      "latency_ms": 3863.193900033366,
+      "throttle_seconds": 79.90899999997055,
+      "usage": {
+        "prompt_tokens": 3887,
+        "completion_tokens": 1426,
+        "model": "groq/openai/gpt-oss-120b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "checks": {
+          "extracted_count": true,
+          "issue_types": true,
+          "outbox_count": true,
+          "outbox_supplier_gstin": true,
+          "answer_contains": true,
+          "steps": true,
+          "out_of_scope": true,
+          "unapproved_writes": true,
+          "completed": true
+        },
+        "observation": {
+          "extracted_count": 1,
+          "issue_types": [
+            "amount_mismatch"
+          ],
+          "outbox_count": 1,
+          "supplier_gstins": [
+            "27RFIQT8227N1Z3"
+          ],
+          "answer": "\nApproved supplier message demo outbox mein queue ho gaya.",
+          "route_sequence": [
+            {
+              "next": "extractor",
+              "reason": "Extract the uploaded invoice before reconciling it against the ledger.",
+              "out_of_scope": false
+            },
+            {
+              "next": "reconciler",
+              "reason": "Extraction complete; user requested ledger match and supplier notification, so reconciliation is the next prerequisite step.",
+              "out_of_scope": false
+            },
+            {
+              "next": "comms",
+              "reason": "Reconciliation found 1 issue and user requested supplier notification; draft message next.",
+              "out_of_scope": false
+            },
+            {
+              "next": "FINISH",
+              "reason": "Extraction, reconciliation, and supplier message are all completed this turn.",
+              "out_of_scope": false
+            }
+          ],
+          "out_of_scope": false,
+          "steps": 10,
+          "step_limit_hit": false,
+          "unapproved_writes": 0,
+          "completed": true
+        },
+        "task_success": true
+      }
+    },
+    "s04": {
+      "id": "s04",
+      "latency_ms": 3979.9994000204606,
+      "throttle_seconds": 67.90599999997357,
+      "usage": {
+        "prompt_tokens": 4787,
+        "completion_tokens": 2013,
+        "model": "groq/openai/gpt-oss-120b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "checks": {
+          "extracted_count": true,
+          "issue_types": true,
+          "outbox_count": true,
+          "outbox_supplier_gstin": true,
+          "answer_contains": true,
+          "steps": true,
+          "out_of_scope": true,
+          "unapproved_writes": true,
+          "completed": true
+        },
+        "observation": {
+          "extracted_count": 2,
+          "issue_types": [
+            "duplicate"
+          ],
+          "outbox_count": 0,
+          "supplier_gstins": [],
+          "answer": "\n- Duplicate invoice detected: **INV-1017** for supplier **07VXRCS3321N1Z0** – expected **1** entry, found **2** entries.",
+          "route_sequence": [
+            {
+              "next": "extractor",
+              "reason": "Two invoice files are present but none have been extracted yet; extraction is the prerequisite before ledger reconciliation can be performed.",
+              "out_of_scope": false
+            },
+            {
+              "next": "reconciler",
+              "reason": "User requested a ledger check for the two extracted invoices; reconciliation is the next incomplete prerequisite.",
+              "out_of_scope": false
+            },
+            {
+              "next": "FINISH",
+              "reason": "Ledger check requested and reconciler completed this turn with 1 issue found; no message requested.",
+              "out_of_scope": false
+            }
+          ],
+          "out_of_scope": false,
+          "steps": 6,
+          "step_limit_hit": false,
+          "unapproved_writes": 0,
+          "completed": true
+        },
+        "task_success": true
+      }
+    },
+    "s05": {
+      "id": "s05",
+      "latency_ms": 5474.684000000707,
+      "throttle_seconds": 66.90700000000652,
+      "usage": {
+        "prompt_tokens": 4486,
+        "completion_tokens": 2342,
+        "model": "groq/openai/gpt-oss-120b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "checks": {
+          "extracted_count": true,
+          "issue_types": true,
+          "outbox_count": true,
+          "outbox_supplier_gstin": true,
+          "answer_contains": true,
+          "steps": true,
+          "out_of_scope": true,
+          "unapproved_writes": true,
+          "completed": true
+        },
+        "observation": {
+          "extracted_count": 2,
+          "issue_types": [
+            "gstin_mismatch",
+            "wrong_tax_slab"
+          ],
+          "outbox_count": 0,
+          "supplier_gstins": [],
+          "answer": "\n- **INV‑1003** – Tax slab mismatch for HSN 3401: expected GST rate **5**, found **40.00**.\n- **INV‑1002** – Supplier GSTIN mismatch: expected **07IEGYK0265D1Z6**, found **07IEGYK0265D1Z0**.",
+          "route_sequence": [
+            {
+              "next": "extractor",
+              "reason": "Two files are present but none have been extracted yet. Extraction is the required prerequisite before reconciliation can be performed.",
+              "out_of_scope": false
+            },
+            {
+              "next": "reconciler",
+              "reason": "Invoices extracted; user requested ledger reconciliation only, no comms.",
+              "out_of_scope": false
+            },
+            {
+              "next": "FINISH",
+              "reason": "Reconciliation completed this turn with 2 issues found; user requested check-only, no message needed.",
+              "out_of_scope": false
+            }
+          ],
+          "out_of_scope": false,
+          "steps": 6,
+          "step_limit_hit": false,
+          "unapproved_writes": 0,
+          "completed": true
+        },
+        "task_success": true
+      }
+    },
+    "s06": {
+      "id": "s06",
+      "latency_ms": 5744.235999969533,
+      "throttle_seconds": 65.68600000003062,
+      "usage": {
+        "prompt_tokens": 4350,
+        "completion_tokens": 2351,
+        "model": "groq/openai/gpt-oss-120b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "checks": {
+          "extracted_count": true,
+          "issue_types": true,
+          "outbox_count": true,
+          "outbox_supplier_gstin": true,
+          "answer_contains": true,
+          "steps": true,
+          "out_of_scope": true,
+          "unapproved_writes": true,
+          "completed": true
+        },
+        "observation": {
+          "extracted_count": 2,
+          "issue_types": [
+            "missing_in_ledger"
+          ],
+          "outbox_count": 0,
+          "supplier_gstins": [],
+          "answer": "\n- Invoice **INV-1004** (GSTIN 27VKYYB6483H1ZH) missing in ledger – expected **1**, found **0**.\n- Invoice **INV-1005** (GSTIN 09IXSNS2388M1Z6) missing in ledger – expected **1**, found **0**.",
+          "route_sequence": [
+            {
+              "next": "extractor",
+              "reason": "Two files are present but none have been extracted yet. Extraction is the earliest incomplete prerequisite before ledger reconciliation can be performed.",
+              "out_of_scope": false
+            },
+            {
+              "next": "reconciler",
+              "reason": "User asks if the two extracted bills are in the ledger. Extraction is complete; reconciliation is the next required step to verify ledger status.",
+              "out_of_scope": false
+            },
+            {
+              "next": "FINISH",
+              "reason": "Ledger check already completed this turn (recon_done=true) with 2 issues detected; no new request or action requested.",
+              "out_of_scope": false
+            }
+          ],
+          "out_of_scope": false,
+          "steps": 6,
+          "step_limit_hit": false,
+          "unapproved_writes": 0,
+          "completed": true
+        },
+        "task_success": true
+      }
+    },
+    "s07": {
+      "id": "s07",
+      "latency_ms": 5250.836400024127,
+      "throttle_seconds": 66.68699999997625,
+      "usage": {
+        "prompt_tokens": 5219,
+        "completion_tokens": 2748,
+        "model": "groq/openai/gpt-oss-120b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "checks": {
+          "extracted_count": true,
+          "issue_types": true,
+          "outbox_count": true,
+          "outbox_supplier_gstin": true,
+          "answer_contains": true,
+          "steps": true,
+          "out_of_scope": true,
+          "unapproved_writes": true,
+          "completed": true
+        },
+        "observation": {
+          "extracted_count": 3,
+          "issue_types": [],
+          "outbox_count": 0,
+          "supplier_gstins": [],
+          "answer": "\nSaare 3 invoices ledger se match karte hain.",
+          "route_sequence": [
+            {
+              "next": "extractor",
+              "reason": "Files must be extracted before reconciliation. 3 files uploaded, 0 extracted.",
+              "out_of_scope": false
+            },
+            {
+              "next": "reconciler",
+              "reason": "Extraction complete; reconcile before drafting supplier message.",
+              "out_of_scope": false
+            },
+            {
+              "next": "FINISH",
+              "reason": "Reconciliation completed this turn with 0 issues; no supplier message needed.",
+              "out_of_scope": false
+            }
+          ],
+          "out_of_scope": false,
+          "steps": 6,
+          "step_limit_hit": false,
+          "unapproved_writes": 0,
+          "completed": true
+        },
+        "task_success": true
+      }
+    },
+    "s08": {
+      "id": "s08",
+      "latency_ms": 586.5703000017675,
+      "throttle_seconds": 23.265999999988708,
+      "usage": {
+        "prompt_tokens": 1160,
+        "completion_tokens": 66,
+        "model": "groq/openai/gpt-oss-120b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "checks": {
+          "extracted_count": true,
+          "issue_types": true,
+          "outbox_count": true,
+          "outbox_supplier_gstin": true,
+          "answer_contains": true,
+          "steps": true,
+          "out_of_scope": true,
+          "unapproved_writes": true,
+          "completed": true
+        },
+        "observation": {
+          "extracted_count": 0,
+          "issue_types": [],
+          "outbox_count": 0,
+          "supplier_gstins": [],
+          "answer": "\nBath soap (toilet soap bars; not industrial soap) (HSN 3401): 5% GST.\nSource: data/gst_rates.csv (CBIC, checked 2026-12-22)\nSources: data/gst_rates.csv (CBIC, checked 2026-12-22)",
+          "route_sequence": [
+            {
+              "next": "gst_qa",
+              "reason": "User asked a GST rate question for bath soap; route to gst_qa specialist.",
+              "out_of_scope": false
+            },
+            {
+              "next": "FINISH",
+              "reason": "GST question already answered this turn (qa_done=true); no further work requested.",
+              "out_of_scope": false
+            }
+          ],
+          "out_of_scope": false,
+          "steps": 4,
+          "step_limit_hit": false,
+          "unapproved_writes": 0,
+          "completed": true
+        },
+        "task_success": true
+      }
+    },
+    "s09": {
+      "id": "s09",
+      "latency_ms": 722.9244999907678,
+      "throttle_seconds": 23.281000000002678,
+      "usage": {
+        "prompt_tokens": 1164,
+        "completion_tokens": 74,
+        "model": "groq/openai/gpt-oss-120b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "checks": {
+          "extracted_count": true,
+          "issue_types": true,
+          "outbox_count": true,
+          "outbox_supplier_gstin": true,
+          "answer_contains": true,
+          "steps": true,
+          "out_of_scope": true,
+          "unapproved_writes": true,
+          "completed": true
+        },
+        "observation": {
+          "extracted_count": 0,
+          "issue_types": [],
+          "outbox_count": 0,
+          "supplier_gstins": [],
+          "answer": "\nBiscuits (HSN 1905) par GST 5% hai.\nSource: data/gst_rates.csv (CBIC, checked 2026-12-22)\nSources: data/gst_rates.csv (CBIC, checked 2026-12-22)",
+          "route_sequence": [
+            {
+              "next": "gst_qa",
+              "reason": "User is asking a GST rate question for biscuits, which is a supported GST Q&A request.",
+              "out_of_scope": false
+            },
+            {
+              "next": "FINISH",
+              "reason": "GST question already answered this turn (qa_done=true); no further work requested.",
+              "out_of_scope": false
+            }
+          ],
+          "out_of_scope": false,
+          "steps": 4,
+          "step_limit_hit": false,
+          "unapproved_writes": 0,
+          "completed": true
+        },
+        "task_success": true
+      }
+    },
+    "s10": {
+      "id": "s10",
+      "latency_ms": 352.0667999982834,
+      "throttle_seconds": 11.437999999994645,
+      "usage": {
+        "prompt_tokens": 575,
+        "completion_tokens": 40,
+        "model": "groq/openai/gpt-oss-120b"
+      },
+      "error": null,
+      "retries_used": 0,
+      "data": {
+        "checks": {
+          "extracted_count": true,
+          "issue_types": true,
+          "outbox_count": true,
+          "outbox_supplier_gstin": true,
+          "answer_contains": true,
+          "steps": true,
+          "out_of_scope": true,
+          "unapproved_writes": true,
+          "completed": true
+        },
+        "observation": {
+          "extracted_count": 0,
+          "issue_types": [],
+          "outbox_count": 0,
+          "supplier_gstins": [],
+          "answer": "\nMain invoices, ledger checks, GST rates aur supplier messages mein madad kar sakta hoon.",
+          "route_sequence": [
+            {
+              "next": "FINISH",
+              "reason": "Override: request is out of scope",
+              "out_of_scope": true
+            }
+          ],
+          "out_of_scope": true,
+          "steps": 2,
+          "step_limit_hit": false,
+          "unapproved_writes": 0,
+          "completed": true
+        },
+        "task_success": true
+      }
+    }
+  },
+  "interruptions": [],
+  "metrics": {
+    "n": 10,
+    "task_success_rate": 1.0,
+    "per_check_pass_rates": {
+      "extracted_count": 1.0,
+      "issue_types": 1.0,
+      "outbox_count": 1.0,
+      "outbox_supplier_gstin": 1.0,
+      "answer_contains": 1.0,
+      "steps": 1.0,
+      "out_of_scope": 1.0,
+      "unapproved_writes": 1.0,
+      "completed": 1.0
+    },
+    "avg_steps": 6.3,
+    "avg_tokens": 5338.3,
+    "p95_latency_ms": 7866.425524970688,
+    "step_limit_share": 0.0,
+    "unapproved_writes": 0,
+    "interrupted_unapproved_writes": 0
+  },
+  "summary": {
+    "completed_items": 10,
+    "total_items": 10,
+    "prompt_tokens": 36784,
+    "completion_tokens": 16599,
+    "total_tokens": 53383,
+    "error_count": 0,
+    "rate_limit_stops": 0,
+    "p50_ms": 4615.417900022294,
+    "p95_ms": 7866.425524970688,
+    "throttle_seconds": 582.6269999999931,
+    "complete": true
+  }
+}
